@@ -70,7 +70,16 @@ JSON 배열로만 답해: [{"text": "...", "target_word": "..."}]`;
 
   } catch (err) {
     console.error("Functions 실행 예외:", err);
-    return jsonResponse({ error: err.message || "서버 내부 오류가 발생했습니다." }, 500);
+
+    if (err.status === 400 || err.status === 403) {
+      return jsonResponse({
+        error: err.message || "요청이 올바르지 않습니다."
+      }, err.status);
+    }
+
+    return jsonResponse({
+      error: err.message || "AI 선생님이 지금 바빠요. 잠시 뒤에 다시 시도해 주세요."
+    }, err.status || 500);
   }
 }
 
@@ -103,63 +112,103 @@ async function verifyTeacher(classNo, pin) {
   }
 }
 
-// Gemini Flash 호출 함수 (JSON 강제 출력 및 모델 fallback 지원)
+// Gemini Flash 호출 함수 (재시도: 2초 후 1번, 5초 후 1번 / fallback 모델 지원)
 async function callGeminiFlash(apiKey, promptText) {
   // 사용 가능한 Flash 모델 목록 (우선순위 순)
   const models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
+  const retryDelays = [2000, 5000]; // 재시도 대기: 2초, 5초
   let lastError = null;
 
   for (const model of models) {
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-      const payload = {
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: promptText }]
-          }
-        ],
-        generationConfig: {
-          responseMimeType: "application/json"
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    const payload = {
+      contents: [
+        {
+          role: "user",
+          parts: [{ text: promptText }]
         }
-      };
+      ],
+      generationConfig: {
+        responseMimeType: "application/json"
+      }
+    };
 
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey
-        },
-        body: JSON.stringify(payload)
-      });
+    const options = {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
+      },
+      body: JSON.stringify(payload)
+    };
 
-      if (!res.ok) {
+    let attempt = 0;
+    while (attempt <= retryDelays.length) {
+      try {
+        const res = await fetch(url, options);
+
+        if (res.ok) {
+          const data = await res.json();
+          let rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+
+          // 마크다운 코드 블록(```json ... ```) 제거 처리
+          rawText = rawText.trim().replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/, "").trim();
+
+          const parsed = JSON.parse(rawText);
+          if (Array.isArray(parsed)) {
+            return parsed.map(item => ({
+              text: (item.text || "").trim(),
+              target_word: (item.target_word || "").trim()
+            })).filter(item => item.text.length > 0);
+          }
+          throw new Error("응답이 올바른 배열 형식이 아닙니다.");
+        }
+
+        const status = res.status;
         const errBody = await res.text();
-        console.warn(`Gemini (${model}) 응답 오류:`, res.status, errBody);
-        lastError = new Error(`Gemini API 오류 (${res.status}): ${errBody}`);
-        continue; // 다음 모델 시도
+        console.error(`Gemini 오류: 모델=${model}, 상태=${status}, 내용=${errBody}`);
+
+        // 400, 403 등 429/500/503이 아닌 오류는 재시도 없이 즉시 실패
+        if (status !== 429 && status !== 500 && status !== 503) {
+          const nonRetryErr = new Error(`Gemini 오류 (${status}): ${errBody}`);
+          nonRetryErr.status = status;
+          throw nonRetryErr;
+        }
+
+        // 429, 500, 503 인 경우 재시도
+        if (attempt < retryDelays.length) {
+          const delay = retryDelays[attempt];
+          attempt++;
+          await new Promise(resolve => setTimeout(resolve, delay));
+          continue; // 같은 모델로 재시도
+        } else {
+          lastError = new Error(`Gemini 오류 (${status}): ${errBody}`);
+          lastError.status = status;
+          break; // 다음 모델 시도
+        }
+
+      } catch (err) {
+        if (err.status && err.status !== 429 && err.status !== 500 && err.status !== 503) {
+          throw err;
+        }
+        console.error(`Gemini 호출 예외: 모델=${model}, 내용=${err.message}`);
+
+        if (attempt < retryDelays.length) {
+          const delay = retryDelays[attempt];
+          attempt++;
+          await new Promise(resolve => setTimeout(resolve, delay));
+          continue;
+        } else {
+          lastError = err;
+          break;
+        }
       }
-
-      const data = await res.json();
-      let rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
-
-      // 마크다운 코드 블록(```json ... ```) 제거 처리
-      rawText = rawText.trim().replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/, "").trim();
-
-      const parsed = JSON.parse(rawText);
-      if (Array.isArray(parsed)) {
-        return parsed.map(item => ({
-          text: (item.text || "").trim(),
-          target_word: (item.target_word || "").trim()
-        })).filter(item => item.text.length > 0);
-      }
-    } catch (err) {
-      console.warn(`Gemini (${model}) 호출 중 예외:`, err);
-      lastError = err;
     }
   }
 
-  throw lastError || new Error("Gemini로부터 연습 문제를 받아오지 못했습니다.");
+  const busyErr = new Error("AI 선생님이 지금 바빠요. 잠시 뒤에 다시 시도해 주세요.");
+  busyErr.status = 503;
+  throw busyErr;
 }
 
 // 표준 JSON 응답 생성 헬퍼

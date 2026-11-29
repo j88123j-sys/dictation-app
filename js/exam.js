@@ -657,7 +657,7 @@ const Exam = {
             style="height: 220px; width: auto; object-fit: contain;"
           >
           <h2 class="photo-loading-text">
-            AI가 글씨를 읽고 있어요… ⏳
+            AI가 글씨를 읽고 있어요… (조금 오래 걸릴 수 있어요) ⏳
           </h2>
           <p style="font-size: 21px; color: var(--text-sub); margin-top: 10px;">
             공책에 적힌 글자를 하나하나 꼼꼼하게 살펴보고 있어요.<br>
@@ -694,25 +694,24 @@ const Exam = {
       });
 
       if (!res.ok) {
-        let errMsg = "사진을 읽지 못했습니다.";
+        let errBody = "";
         try {
           const errData = await res.json();
-          if (errData && errData.error) errMsg = errData.error;
+          errBody = errData.error || JSON.stringify(errData);
         } catch (e) {
-          if (res.status === 404) {
-            errMsg = "서버 함수(/api/read)를 찾을 수 없습니다. Cloudflare Pages에 배포된 사이트에서 확인해 주세요.";
-          }
+          errBody = await res.text();
         }
-        alert("⚠️ " + errMsg);
-        // 실패 시 미리보기 화면으로 복귀
-        this.renderPhotoPreviewStep(imageDataUrl);
+        console.error("Gemini 글씨 읽기 오류:", { status: res.status, error: errBody });
+
+        // 오류 시 친절한 재시도 화면 제공 (찍은 사진 유지)
+        this.renderPhotoRetryStep(imageDataUrl);
         return;
       }
 
       const readList = await res.json();
       if (!readList || readList.length === 0) {
-        alert("사진에서 글자를 찾지 못했습니다. 사진을 더 밝고 선명하게 다시 찍어 주세요.");
-        this.renderPhotoPreviewStep(imageDataUrl);
+        console.error("글씨 인식 결과 없음 (빈 배열)");
+        this.renderPhotoRetryStep(imageDataUrl);
         return;
       }
 
@@ -721,9 +720,48 @@ const Exam = {
 
     } catch (err) {
       console.error("사진 전송 통신 오류:", err);
-      alert("⚠️ 서버와 통신할 수 없습니다. 배포된 사이트에서 열었는지 확인해 주세요.");
-      this.renderPhotoPreviewStep(imageDataUrl);
+      // 네트워크 예외 등 오류 시 재시도 화면 제공
+      this.renderPhotoRetryStep(imageDataUrl);
     }
+  },
+
+  // 4-1) AI 바쁨 / 오류 시 재시도 화면 (사진 보존)
+  renderPhotoRetryStep(imageDataUrl) {
+    this.overlayEl.innerHTML = `
+      <div class="exam-container">
+        <div class="exam-topbar">
+          <div class="exam-unit-title">🤖 AI 글씨 읽기 안내</div>
+          <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 닫기</button>
+        </div>
+
+        <div class="photo-loading-card" style="padding: 40px 24px; text-align: center;">
+          <img 
+            src="images/sejong-think.png" 
+            alt="세종대왕 생각" 
+            style="height: 200px; width: auto; object-fit: contain; margin-bottom: 16px;"
+          >
+          <h2 style="font-family:'Jua',sans-serif; font-size:26px; color:var(--dancheong-red); margin-bottom:12px; line-height:1.4;">
+            AI 선생님이 지금 바빠요.<br>1분 뒤에 [다시 보내기]를 눌러 주세요.
+          </h2>
+          <p style="font-size: 19px; color: var(--text-sub); margin-bottom: 28px;">
+            찍어둔 사진은 안전하게 보관되어 있으니 다시 찍지 않아도 돼요.
+          </p>
+
+          <div style="display:flex; gap:14px; justify-content:center; flex-wrap:wrap;">
+            <button id="btn-photo-resend" class="btn-primary-large" style="background-color:var(--dancheong-blue); font-size:22px; padding:14px 32px;">
+              <span>🔁 다시 보내기</span>
+            </button>
+            <button class="btn-primary-card" style="font-size:20px; padding:14px 24px;" onclick="Exam.openPhotoCapture()">
+              <span>📷 사진 다시 찍기</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("btn-photo-resend").addEventListener("click", () => {
+      this.sendPhotoToAi(imageDataUrl);
+    });
   },
 
   // 5) 결과 화면: 자동 채점 잠정 점수, 줄별 [🙋 AI가 잘못 읽었어요], 최종 [제출하기]
@@ -888,6 +926,13 @@ const Exam = {
               <span>📷 사진 다시 찍기</span>
             </button>
           </div>
+          <!-- 오류 안내 영역 (①, ② 실패 시 표시) -->
+          <div id="submit-error-msg-box" style="margin-top:16px; display:none; background:#FEF2F2; border:1px solid #FCA5A5; border-radius:8px; padding:12px 16px;">
+            <div style="color:#DC2626; font-size:19px; font-weight:700;">
+              저장하지 못했어요. 다시 눌러 주세요.
+            </div>
+            <div id="submit-error-detail" style="font-size:14px; color:#64748B; margin-top:4px; font-family:monospace;"></div>
+          </div>
         </div>
       </div>
     `;
@@ -933,12 +978,19 @@ const Exam = {
     }
   },
 
-  // [제출하기] 클릭 시 실행 (Storage 업로드 + exam_submissions + exam_lines)
+  // [제출하기] 클릭 시 실행 (순서: ① exam_submissions -> ② exam_lines -> ③ Storage 사진 업로드)
   async submitExamPhoto() {
     const btnSubmit = document.getElementById("btn-submit-exam-photo");
+    const errorBox = document.getElementById("submit-error-msg-box");
+    const errorDetail = document.getElementById("submit-error-detail");
+
+    // 오류 표시 초기화
+    if (errorBox) errorBox.style.display = "none";
+
+    // 8. 제출하기 버튼 비활성화 (두 번 저장 방지)
     if (btnSubmit) {
       btnSubmit.disabled = true;
-      btnSubmit.innerHTML = `<span>⏳ 사진과 결과를 제출하고 있어요...</span>`;
+      btnSubmit.innerHTML = `<span>⏳ 저장 중...</span>`;
     }
 
     const student = Session.getStudent();
@@ -951,28 +1003,21 @@ const Exam = {
       return;
     }
 
-    try {
-      // 1. 사진(DataURL)을 Blob으로 변환
-      const blob = await (await fetch(this.currentPhotoDataUrl)).blob();
-
-      // 파일 경로: "반/번호/시간.jpg"
-      const now = new Date();
-      const pad = n => String(n).padStart(2, '0');
-      const timeStr = `${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-      const photoPath = `${student.classNo}/${student.studentNo}/${timeStr}.jpg`;
-
-      // 2. exam-photos 보관함에 사진 업로드
-      const { error: uploadError } = await supabaseClient
-        .storage
-        .from("exam-photos")
-        .upload(photoPath, blob, { contentType: "image/jpeg", upsert: true });
-
-      if (uploadError) {
-        console.warn("Storage 사진 업로드 경고:", uploadError);
-        // 혹시 스토리지 권한이 없더라도 DB 저장은 계속 시도
+    const showSubmitFailure = (stepName, errMessage) => {
+      if (errorBox && errorDetail) {
+        errorBox.style.display = "block";
+        errorDetail.textContent = `[${stepName}] ${errMessage || "알 수 없는 오류"}`;
       }
+      if (btnSubmit) {
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = `<span>📤 선생님께 제출하기</span><span>▶</span>`;
+      }
+    };
 
-      // 3. exam_submissions 한 줄 추가 (status = 'pending')
+    try {
+      // ----------------------------------------------------
+      // ① exam_submissions 한 줄 저장 (먼저 photo_path 는 비워서 null)
+      // ----------------------------------------------------
       const { data: subData, error: subError } = await supabaseClient
         .from("exam_submissions")
         .insert([{
@@ -981,24 +1026,23 @@ const Exam = {
           semester: this.selectedUnit.semester,
           unit_no: this.selectedUnit.unit_no,
           ai_score: this.currentAiScore,
-          photo_path: photoPath,
+          photo_path: null, // 비워서 먼저 저장
           status: "pending"
         }])
         .select();
 
-      if (subError) {
-        console.error("exam_submissions 저장 실패:", subError);
-        alert("제출 정보를 저장하지 못했습니다: " + (subError.message || "권한 오류"));
-        if (btnSubmit) {
-          btnSubmit.disabled = false;
-          btnSubmit.innerHTML = `<span>📤 선생님께 제출하기</span><span>▶</span>`;
-        }
+      if (subError || !subData || subData.length === 0) {
+        const msg = subError ? subError.message : "반환된 데이터가 없습니다.";
+        console.error("1단계 실패 (exam_submissions):", subError);
+        showSubmitFailure("1단계: exam_submissions 저장", msg);
         return;
       }
 
-      const submissionId = subData?.[0]?.id;
+      const submissionId = subData[0].id;
 
-      // 4. exam_lines 10줄 추가
+      // ----------------------------------------------------
+      // ② exam_lines 10줄 저장
+      // ----------------------------------------------------
       const linesToInsert = [];
       for (let no = 1; no <= 10; no++) {
         const item = this.currentItemsMap.get(no) || { no, text: "", unsure: false, student_flag: false };
@@ -1019,19 +1063,50 @@ const Exam = {
         .insert(linesToInsert);
 
       if (linesError) {
-        console.warn("exam_lines 저장 경고:", linesError);
+        console.error("2단계 실패 (exam_lines):", linesError);
+        showSubmitFailure("2단계: exam_lines 저장", linesError.message);
+        return;
       }
 
-      // 5. 완료 화면 렌더링
+      // ----------------------------------------------------
+      // ③ 사진을 exam-photos 보관함에 "반/번호/시간.jpg" 로 올리기
+      //    (성공하면 exam_submissions.photo_path 업데이트)
+      // ----------------------------------------------------
+      try {
+        const blob = await (await fetch(this.currentPhotoDataUrl)).blob();
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const timeStr = `${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+        const photoPath = `${student.classNo}/${student.studentNo}/${timeStr}.jpg`;
+
+        const { error: uploadError } = await supabaseClient
+          .storage
+          .from("exam-photos")
+          .upload(photoPath, blob, { contentType: "image/jpeg", upsert: true });
+
+        if (!uploadError) {
+          // 사진 업로드 성공 시 photo_path 업데이트
+          const { error: updateErr } = await supabaseClient
+            .from("exam_submissions")
+            .update({ photo_path: photoPath })
+            .eq("id", submissionId);
+
+          if (updateErr) {
+            console.error("photo_path 업데이트 실패:", updateErr);
+          }
+        } else {
+          console.error("3단계 사진 업로드 실패 (계속 진행):", uploadError);
+        }
+      } catch (photoErr) {
+        console.error("3단계 사진 처리 예외 (계속 진행):", photoErr);
+      }
+
+      // 6. 사진 올리기(③)가 실패해도 ①②가 됐으면 "제출했어요!" 로 처리
       this.renderSubmittedCompleteStep();
 
     } catch (err) {
-      console.error("시험 사진 제출 예외:", err);
-      alert("제출 중 오류가 발생했습니다: " + err.message);
-      if (btnSubmit) {
-        btnSubmit.disabled = false;
-        btnSubmit.innerHTML = `<span>📤 선생님께 제출하기</span><span>▶</span>`;
-      }
+      console.error("시험 제출 전체 예외:", err);
+      showSubmitFailure("제출 처리 오류", err.message);
     }
   },
 

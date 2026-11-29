@@ -125,12 +125,24 @@
     return CONFUSABLES.some(([good, bad]) => w.includes(good) && w.replace(good, bad) === s);
   }
 
+
+  // ---------- 둘 다 표준어로 인정하는 말 (복수 표준어·준말) ----------
+  // 바른 문장에 왼쪽이 있고 학생이 오른쪽으로 써도(또는 반대로) 정답
+  const ACCEPTED = [
+    ["가엾", "가엽"], ["삐뚤빼뚤", "삐뚤삐뚤"], ["여쭈어", "여쭤"], ["되어", "돼"], ["되었", "됐"],
+    ["주었", "줬"], ["두었", "뒀"], ["보았", "봤"], ["하였", "했"]
+  ];
+  function isAcceptedVariant(w, s) {
+    return ACCEPTED.some(([a, b]) => (w.includes(a) && w.replace(a, b) === s) || (w.includes(b) && w.replace(b, a) === s));
+  }
+
   // ---------- 낱말 하나 분류 ----------
   const TENSE_PAIRS = new Set(["ㄱㄲ","ㄷㄸ","ㅂㅃ","ㅅㅆ","ㅈㅉ","ㄱㅋ","ㄷㅌ","ㅂㅍ","ㅈㅊ","ㄲㅋ","ㄸㅌ","ㅃㅍ","ㅉㅊ"]);
   const ORDER = ["겹받침", "받침", "된소리", "모음"];
 
   function classifyWord(w, s) {
     if (w === s) return null;
+    if (isAcceptedVariant(w, s)) return null;
     if (isConfusable(w, s)) return "헷갈리는 말";
     if (soundForms(w).has(s)) return "소리 나는 대로";
     const a = [...w], b = [...s];

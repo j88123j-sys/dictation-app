@@ -1098,6 +1098,12 @@ function renderPendingSubmissionsTable(subs) {
       attentionBadge = `<span class="badge-review-flag" style="font-size:12px; padding:3px 8px;">⚠️ ${attentionCount}줄 주의</span>`;
     }
 
+    // 6. 사진 없음(AI 글자만 확인) 배지 표시
+    let noPhotoBadge = "";
+    if (!sub.photo_path) {
+      noPhotoBadge = `<div style="margin-top:4px;"><span class="badge-review-flag" style="background:#F1F5F9; color:#475569; border:1px solid #CBD5E1; font-size:11px; padding:2px 6px;">사진 없음 (AI 글자만 확인)</span></div>`;
+    }
+
     const createdStr = sub.created_at ? sub.created_at.replace("T", " ").slice(0, 16) : "-";
     const aiScoreStr = typeof sub.ai_score === "number" ? `${sub.ai_score} / 10` : "-";
 
@@ -1105,7 +1111,10 @@ function renderPendingSubmissionsTable(subs) {
       <tr>
         <td style="font-size: 13px; color: #64748B;">${createdStr}</td>
         <td><strong>${sub.student_no}번</strong></td>
-        <td>${sub.semester}학기 ${sub.unit_no}단원</td>
+        <td>
+          ${sub.semester}학기 ${sub.unit_no}단원
+          ${noPhotoBadge}
+        </td>
         <td style="font-weight: 700; color: #1E3A8A;">${aiScoreStr}</td>
         <td>${attentionBadge}</td>
         <td style="text-align: center;">
@@ -1143,10 +1152,17 @@ async function openExamReviewModal(submissionId) {
   modalReviewSubinfo.textContent = `(${sub.student_no}번 학생 / ${sub.semester}학기 ${sub.unit_no}단원 / ${createdStr})`;
   modalConfirmedScore.textContent = `계산 중...`;
 
-  // 3) 공책 사진 불러오기 (Storage Signed URL 발급)
+  // 3) 공책 사진 불러오기 (Storage Signed URL 발급) 또는 사진 없음 안내 표시
   modalReviewPhoto.src = "";
   modalReviewPhoto.classList.remove("is-zoomed");
+
+  const photoPane = modalReviewPhoto.parentElement;
+  let placeholder = photoPane ? photoPane.querySelector(".no-photo-placeholder") : null;
+
   if (sub.photo_path) {
+    modalReviewPhoto.style.display = "block";
+    if (placeholder) placeholder.style.display = "none";
+
     try {
       const { data: signedData, error: sErr } = await supabaseClient
         .storage
@@ -1160,6 +1176,26 @@ async function openExamReviewModal(submissionId) {
       }
     } catch (photoErr) {
       console.error("사진 로드 예외:", photoErr);
+    }
+  } else {
+    // 사진 없음 안내 표시 (AI 글자만 확인)
+    modalReviewPhoto.style.display = "none";
+    if (!placeholder && photoPane) {
+      placeholder = document.createElement("div");
+      placeholder.className = "no-photo-placeholder";
+      placeholder.style.cssText = "display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:280px; background:#F8FAFC; border:2px dashed #CBD5E1; border-radius:12px; padding:24px; text-align:center;";
+      photoPane.insertBefore(placeholder, photoPane.firstChild);
+    }
+    if (placeholder) {
+      placeholder.style.display = "flex";
+      placeholder.innerHTML = `
+        <span style="font-size:42px; margin-bottom:12px;">📷❌</span>
+        <strong style="font-size:20px; color:#334155;">사진 없음 (AI 글자만 확인)</strong>
+        <p style="font-size:15px; color:#64748B; margin-top:8px; line-height:1.5;">
+          공책 사진이 업로드되지 않은 시험입니다.<br>
+          오른쪽에서 AI가 읽은 글자를 확인하고 점수를 매겨 주세요.
+        </p>
+      `;
     }
   }
 
