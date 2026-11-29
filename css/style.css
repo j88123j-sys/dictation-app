@@ -1817,4 +1817,219 @@ header.app-header .cheer-text {
   margin: 18px 0;
 }
 
+/* =========================================
+   📸 사진으로 제출하기 (8-2) 전용 스타일
+   ========================================= */
+.photo-preview-card {
+  background-color: #FFFFFF;
+  border: 3px solid var(--card-border);
+  border-radius: var(--radius-xl);
+  padding: 30px 24px;
+  max-width: 720px;
+  margin: 0 auto;
+  box-shadow: var(--shadow-md);
+  text-align: center;
+}
+
+.photo-preview-wrap {
+  width: 100%;
+  max-height: 520px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--card-border);
+  margin-bottom: 24px;
+  background-color: #000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.photo-preview-img {
+  max-width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+}
+
+/* 로딩 화면 */
+.photo-loading-card {
+  background-color: #FFFFFF;
+  border: 3px solid var(--card-border);
+  border-radius: var(--radius-xl);
+  padding: 50px 24px;
+  max-width: 640px;
+  margin: 0 auto;
+  box-shadow: var(--shadow-md);
+  text-align: center;
+}
+
+.photo-loading-text {
+  font-family: 'Jua', sans-serif;
+  font-size: clamp(26px, 4vw, 36px);
+  color: var(--dancheong-blue);
+  margin-top: 20px;
+  margin-bottom: 8px;
+}
+
+/* AI 읽기 결과 2열 레이아웃 */
+.photo-result-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto 30px;
+}
+
+@media (max-width: 768px) {
+  .photo-result-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.photo-result-left {
+  background-color: #FFFFFF;
+  border: 3px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-sm);
+}
+
+.photo-result-left h3, .photo-result-right h3 {
+  font-family: 'Jua', sans-serif;
+  font-size: 22px;
+  color: var(--text-main);
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.photo-result-right {
+  background-color: #FFFFFF;
+  border: 3px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-sm);
+}
+
+.photo-text-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  max-height: 560px;
+  padding-right: 4px;
+}
+
+.photo-text-item {
+  background-color: #F8FAFC;
+  border: 2px solid #E2E8F0;
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transition: all 0.15s;
+}
+
+.photo-text-item.unsure {
+  background-color: #FEF9C3;
+  border-color: #FACC15;
+}
+
+.photo-text-content {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  text-align: left;
+}
+
+.photo-text-no {
+  font-family: 'Jua', sans-serif;
+  font-size: 20px;
+  color: var(--dancheong-blue);
+  flex-shrink: 0;
+  width: 24px;
+}
+
+.photo-text-body {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-main);
+  word-break: keep-all;
+}
+
+.photo-unsure-badge {
+  background-color: #FEF08A;
+  color: #854D0E;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 하단 설문 피드백 카드 */
+.photo-feedback-card {
+  background-color: #FFFFFF;
+  border: 3px solid #BFDBFE;
+  border-radius: var(--radius-lg);
+  padding: 24px 20px;
+  max-width: 640px;
+  margin: 0 auto;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.photo-feedback-title {
+  font-family: 'Jua', sans-serif;
+  font-size: 24px;
+  color: var(--dancheong-blue);
+  margin-bottom: 16px;
+}
+
+.photo-feedback-buttons {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.btn-photo-feedback {
+  font-family: 'Jua', sans-serif;
+  font-size: 22px;
+  padding: 12px 24px;
+  border-radius: var(--radius-md);
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-photo-agree {
+  background-color: #10B981;
+  color: #FFFFFF;
+}
+
+.btn-photo-agree:hover {
+  background-color: #059669;
+}
+
+.btn-photo-disagree {
+  background-color: #F3F4F6;
+  color: #374151;
+  border: 2px solid #D1D5DB;
+}
+
+.btn-photo-disagree:hover {
+  background-color: #E5E7EB;
+}
+
+
 

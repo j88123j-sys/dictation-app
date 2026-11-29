@@ -505,9 +505,9 @@ const Exam = {
         </div>
       `;
 
-      // 사진 제출 클릭 시
+      // 사진 제출 클릭 시 -> 8-2 "📸 사진으로 제출하기" 시작
       document.getElementById("btn-exam-photo-submit").addEventListener("click", () => {
-        alert("📸 '사진으로 제출하기'는 곧 열려요! 조금만 기다려 주세요. ⏳");
+        this.openPhotoCapture();
       });
 
       // 직접 입력 제출 클릭 시
@@ -523,6 +523,304 @@ const Exam = {
         }
       });
     }
+  },
+
+  // ==========================================
+  // 9. 📸 사진으로 제출하기 (8-2)
+  // ==========================================
+
+  // 1) 카메라 열기 및 사진 선택
+  openPhotoCapture() {
+    const fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.accept = "image/*";
+    fileInput.capture = "environment"; // 모바일 후면 카메라 기본 실행
+    fileInput.style.display = "none";
+    document.body.appendChild(fileInput);
+
+    fileInput.onchange = async (e) => {
+      const file = e.target.files && e.target.files[0];
+      fileInput.remove();
+      if (!file) return;
+
+      // 브라우저에서 사진을 긴 쪽 1600px, JPEG 품질 0.85로 리사이징
+      try {
+        const resizedDataUrl = await this.resizeImage(file, 1600, 0.85);
+        this.renderPhotoPreviewStep(resizedDataUrl);
+      } catch (err) {
+        console.error("사진 변환 오류:", err);
+        alert("사진을 불러오지 못했습니다. 다시 시도해 주세요.");
+      }
+    };
+
+    fileInput.click();
+  },
+
+  // 2) 브라우저 Canvas를 이용한 이미지 리사이징 (긴 쪽 최대 1600px, JPEG 0.85)
+  resizeImage(file, maxDimension = 1600, quality = 0.85) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          let width = img.width;
+          let height = img.height;
+
+          // 긴 쪽이 maxDimension보다 클 때 비율 맞춰 축소
+          if (width > maxDimension || height > maxDimension) {
+            if (width > height) {
+              height = Math.round((height * maxDimension) / width);
+              width = maxDimension;
+            } else {
+              width = Math.round((width * maxDimension) / height);
+              height = maxDimension;
+            }
+          }
+
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // JPEG base64 데이터 URL로 반환
+          const dataUrl = canvas.toDataURL("image/jpeg", quality);
+          resolve(dataUrl);
+        };
+        img.onerror = reject;
+        img.src = event.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  },
+
+  // 3) 찍은 사진 미리보기 화면 ([이 사진으로 보내기] [다시 찍기])
+  renderPhotoPreviewStep(imageDataUrl) {
+    this.overlayEl.innerHTML = `
+      <div class="exam-container">
+        <!-- 상단 헤더 바 -->
+        <div class="exam-topbar">
+          <div class="exam-unit-title">📸 공책 사진 확인</div>
+          <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 닫기</button>
+        </div>
+
+        <!-- 사진 미리보기 카드 -->
+        <div class="photo-preview-card">
+          <h2 style="font-family:'Jua',sans-serif; font-size:28px; color:var(--dancheong-blue); margin-bottom:10px;">
+            공책 사진이 선명하게 잘 나왔나요?
+          </h2>
+          <p style="font-size:18px; color:var(--text-sub); margin-bottom:20px;">
+            글씨가 또렷하고 번호가 잘 보이는지 확인해 주세요.
+          </p>
+
+          <div class="photo-preview-wrap">
+            <img src="${imageDataUrl}" class="photo-preview-img" alt="공책 사진 미리보기">
+          </div>
+
+          <div style="display:flex; gap:14px; justify-content:center; flex-wrap:wrap;">
+            <button id="btn-photo-send" class="btn-primary-large" style="background-color:var(--dancheong-blue); font-size:24px; padding:16px 36px;">
+              <span>📤 이 사진으로 보내기</span>
+            </button>
+            <button id="btn-photo-retake" class="btn-primary-card" style="font-size:22px; padding:16px 28px;">
+              <span>📷 다시 찍기</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("btn-photo-send").addEventListener("click", () => {
+      this.sendPhotoToAi(imageDataUrl);
+    });
+
+    document.getElementById("btn-photo-retake").addEventListener("click", () => {
+      this.openPhotoCapture();
+    });
+  },
+
+  // 4) "AI가 글씨를 읽고 있어요…" 기다림 화면 & 서버 전송
+  async sendPhotoToAi(imageDataUrl) {
+    // 기다림 화면 표시
+    this.overlayEl.innerHTML = `
+      <div class="exam-container">
+        <div class="exam-topbar">
+          <div class="exam-unit-title">🤖 AI가 글씨를 읽는 중...</div>
+          <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 닫기</button>
+        </div>
+
+        <div class="photo-loading-card">
+          <img 
+            src="images/sejong-think.png" 
+            alt="세종대왕 생각" 
+            style="height: 220px; width: auto; object-fit: contain;"
+          >
+          <h2 class="photo-loading-text">
+            AI가 글씨를 읽고 있어요… ⏳
+          </h2>
+          <p style="font-size: 21px; color: var(--text-sub); margin-top: 10px;">
+            공책에 적힌 글자를 하나하나 꼼꼼하게 살펴보고 있어요.<br>
+            잠시만 기다려 주세요!
+          </p>
+        </div>
+      </div>
+    `;
+
+    // 학생 인증 정보 가져오기
+    const student = Session.getStudent();
+    if (!student || !student.classNo || !student.studentNo) {
+      alert("학생 정보를 찾을 수 없습니다. 학생 화면에서 다시 로그인해 주세요.");
+      this.closeOverlay();
+      return;
+    }
+
+    if (!student.pin) {
+      alert("학생 확인용 암호가 저장되지 않았습니다. 번호 바꾸기로 다시 로그인해 주세요.");
+      this.closeOverlay();
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          class_no: student.classNo,
+          student_no: student.studentNo,
+          student_pin: student.pin,
+          image: imageDataUrl
+        })
+      });
+
+      if (!res.ok) {
+        let errMsg = "사진을 읽지 못했습니다.";
+        try {
+          const errData = await res.json();
+          if (errData && errData.error) errMsg = errData.error;
+        } catch (e) {
+          if (res.status === 404) {
+            errMsg = "서버 함수(/api/read)를 찾을 수 없습니다. Cloudflare Pages에 배포된 사이트에서 확인해 주세요.";
+          }
+        }
+        alert("⚠️ " + errMsg);
+        // 실패 시 미리보기 화면으로 복귀
+        this.renderPhotoPreviewStep(imageDataUrl);
+        return;
+      }
+
+      const readList = await res.json();
+      if (!readList || readList.length === 0) {
+        alert("사진에서 글자를 찾지 못했습니다. 사진을 더 밝고 선명하게 다시 찍어 주세요.");
+        this.renderPhotoPreviewStep(imageDataUrl);
+        return;
+      }
+
+      // 읽기 성공 -> 결과 화면 렌더링
+      this.renderPhotoResultStep(imageDataUrl, readList);
+
+    } catch (err) {
+      console.error("사진 전송 통신 오류:", err);
+      alert("⚠️ 서버와 통신할 수 없습니다. 배포된 사이트에서 열었는지 확인해 주세요.");
+      this.renderPhotoPreviewStep(imageDataUrl);
+    }
+  },
+
+  // 5) 결과 화면: 왼쪽에 사진, 오른쪽에 1~10번 "AI가 읽은 글자" 목록
+  renderPhotoResultStep(imageDataUrl, readList) {
+    // 1~10번 목록 구성
+    const itemsMap = new Map();
+    readList.forEach(item => {
+      itemsMap.set(item.no, item);
+    });
+
+    let listHtml = "";
+    for (let no = 1; no <= 10; no++) {
+      const item = itemsMap.get(no) || { no, text: "(글자를 찾지 못했어요)", unsure: true };
+      const isUnsure = item.unsure || item.text.includes("[?]");
+      const itemClass = isUnsure ? "photo-text-item unsure" : "photo-text-item";
+
+      listHtml += `
+        <div class="${itemClass}">
+          <div class="photo-text-content">
+            <span class="photo-text-no">${no}.</span>
+            <span class="photo-text-body">${this.escapeHtml(item.text)}</span>
+          </div>
+          ${isUnsure ? `<span class="photo-unsure-badge">⚠️ 선생님이 확인할 거예요</span>` : ""}
+        </div>
+      `;
+    }
+
+    this.overlayEl.innerHTML = `
+      <div class="exam-container">
+        <!-- 상단 헤더 바 -->
+        <div class="exam-topbar">
+          <div class="exam-unit-title">📸 공책 사진 읽기 결과</div>
+          <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 닫기</button>
+        </div>
+
+        <!-- 좌우 2열 그리드 (왼쪽: 사진, 오른쪽: AI가 읽은 글자) -->
+        <div class="photo-result-grid">
+          <!-- 왼쪽: 내가 찍은 사진 -->
+          <div class="photo-result-left">
+            <h3>
+              <span>📷 내가 찍은 공책 사진</span>
+            </h3>
+            <div class="photo-preview-wrap" style="flex:1; max-height:none; min-height:360px;">
+              <img src="${imageDataUrl}" class="photo-preview-img" alt="내 공책 사진" style="max-height:540px;">
+            </div>
+          </div>
+
+          <!-- 오른쪽: 1~10번 목록 -->
+          <div class="photo-result-right">
+            <h3>
+              <span>🤖 AI가 읽은 글자</span>
+              <span style="font-size:14px; color:var(--text-sub); font-family:'Noto Sans KR',sans-serif;">(1~10번)</span>
+            </h3>
+            <div class="photo-text-list">
+              ${listHtml}
+            </div>
+          </div>
+        </div>
+
+        <!-- 하단 피드백 설문 카드 -->
+        <div class="photo-feedback-card">
+          <div id="photo-feedback-box">
+            <div class="photo-feedback-title">
+              AI가 읽은 글자가 내 공책과 같나요?
+            </div>
+            <div class="photo-feedback-buttons">
+              <button id="btn-feedback-agree" class="btn-photo-feedback btn-photo-agree">
+                👍 네, 같아요
+              </button>
+              <button id="btn-feedback-disagree" class="btn-photo-feedback btn-photo-disagree">
+                ✏️ 아니요, 다른 곳이 있어요
+              </button>
+            </div>
+          </div>
+          <div id="photo-feedback-done" class="hidden" style="margin-top:10px;">
+            <p style="font-family:'Jua',sans-serif; font-size:24px; color:var(--dancheong-green); margin-bottom:14px;">
+              소중한 의견 고마워요! 선생님께 잘 전달되었어요. 😊
+            </p>
+            <button class="btn-primary-large" style="background-color:var(--dancheong-blue); min-width:220px;" onclick="Exam.closeOverlay()">
+              🏠 학생 메뉴로 돌아가기
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // 피드백 버튼 이벤트
+    const box = document.getElementById("photo-feedback-box");
+    const done = document.getElementById("photo-feedback-done");
+
+    const onFeedbackClick = () => {
+      box.classList.add("hidden");
+      done.classList.remove("hidden");
+    };
+
+    document.getElementById("btn-feedback-agree").addEventListener("click", onFeedbackClick);
+    document.getElementById("btn-feedback-disagree").addEventListener("click", onFeedbackClick);
   },
 
   // 1번 문장부터 다시 시작

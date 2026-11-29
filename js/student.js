@@ -259,8 +259,8 @@ async function submitPin() {
     }
 
     if (data === true) {
-      Session.saveStudent(selectedClassNo, selectedStudentNo);
-      currentUser = { classNo: selectedClassNo, studentNo: selectedStudentNo };
+      Session.saveStudent(selectedClassNo, selectedStudentNo, currentPin);
+      currentUser = { classNo: selectedClassNo, studentNo: selectedStudentNo, pin: currentPin };
       closeKeypad();
       openStudentMenu();
     } else {

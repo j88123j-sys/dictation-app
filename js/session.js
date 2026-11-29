@@ -5,23 +5,29 @@ const Session = {
   KEYS: {
     CLASS_NO: "dictation_class_no",
     STUDENT_NO: "dictation_student_no",
+    STUDENT_PIN: "dictation_student_pin",
     TEACHER_CLASS: "dictation_teacher_class"
   },
 
-  // 1. 학생 정보 저장 (반, 번호)
-  saveStudent(classNo, studentNo) {
+  // 1. 학생 정보 저장 (반, 번호, 암호)
+  saveStudent(classNo, studentNo, pin = "") {
     localStorage.setItem(this.KEYS.CLASS_NO, String(classNo));
     localStorage.setItem(this.KEYS.STUDENT_NO, String(studentNo));
+    if (pin) {
+      localStorage.setItem(this.KEYS.STUDENT_PIN, String(pin));
+    }
   },
 
   // 2. 저장된 학생 정보 가져오기
   getStudent() {
     const classNo = localStorage.getItem(this.KEYS.CLASS_NO);
     const studentNo = localStorage.getItem(this.KEYS.STUDENT_NO);
+    const pin = localStorage.getItem(this.KEYS.STUDENT_PIN);
     if (classNo && studentNo) {
       return {
         classNo: parseInt(classNo, 10),
-        studentNo: parseInt(studentNo, 10)
+        studentNo: parseInt(studentNo, 10),
+        pin: pin || ""
       };
     }
     return null;
@@ -31,6 +37,7 @@ const Session = {
   clearStudent() {
     localStorage.removeItem(this.KEYS.CLASS_NO);
     localStorage.removeItem(this.KEYS.STUDENT_NO);
+    localStorage.removeItem(this.KEYS.STUDENT_PIN);
   },
 
   // 4. Supabase의 check_student(p_class, p_no, p_pin) 원격 함수 호출
