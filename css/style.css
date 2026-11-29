@@ -1157,3 +1157,318 @@ header.app-header .cheer-text {
   color: #FFFFFF;
   transform: scale(1.08);
 }
+
+/* =========================================
+   음성 안내 배너 & 무음 모드 힌트
+   ========================================= */
+.speech-inapp-banner {
+  background-color: #FEF3C7;
+  border: 2px solid #F59E0B;
+  color: #92400E;
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  font-size: 19px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  line-height: 1.45;
+  box-shadow: var(--shadow-sm);
+}
+
+.speech-inapp-banner.speech-banner-warning {
+  background-color: #FEE2E2;
+  border-color: #EF4444;
+  color: #991B1B;
+}
+
+.speech-banner-icon {
+  font-size: 24px;
+  flex-shrink: 0;
+}
+
+.speech-hint-text {
+  font-size: 16px;
+  color: var(--text-sub);
+  margin-top: 8px;
+  text-align: center;
+}
+
+/* =========================================
+   듣고 연습하기 (practice.html) 전용 스타일
+   ========================================= */
+/* 1. 추천 연습 큰 카드 */
+.practice-recommend-card {
+  background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%);
+  border: 3px solid #F59E0B;
+  border-radius: var(--radius-xl);
+  padding: 24px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+}
+
+.practice-rec-title {
+  font-family: 'Jua', sans-serif;
+  font-size: 26px;
+  color: #92400E;
+  margin-bottom: 10px;
+}
+
+.practice-rec-desc {
+  font-size: 19px;
+  color: #78350F;
+  margin-bottom: 16px;
+}
+
+.practice-badges-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+.practice-type-badge {
+  display: inline-block;
+  background-color: #FFFFFF;
+  border: 2px solid #D97706;
+  color: #B45309;
+  font-family: 'Jua', sans-serif;
+  font-size: 20px;
+  padding: 6px 14px;
+  border-radius: 20px;
+}
+
+.btn-rec-start {
+  background-color: var(--dancheong-red);
+  color: #FFFFFF;
+  font-family: 'Jua', sans-serif;
+  font-size: 24px;
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 14px 28px;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(197, 60, 50, 0.3);
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-rec-start:hover {
+  background-color: #B02F24;
+  transform: translateY(-2px);
+}
+
+/* 2. 8개 유형 선택 그리드 */
+.practice-type-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+
+@media (min-width: 600px) {
+  .practice-type-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.practice-type-btn {
+  background-color: #FFFFFF;
+  border: 2px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  padding: 18px 10px;
+  font-family: 'Jua', sans-serif;
+  font-size: 22px;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: var(--shadow-sm);
+}
+
+.practice-type-btn:hover {
+  border-color: var(--dancheong-blue);
+  color: var(--dancheong-blue);
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+  background-color: var(--dancheong-blue-soft);
+}
+
+.practice-type-icon {
+  font-size: 28px;
+}
+
+/* 3. 문제 풀이 화면 */
+.practice-progress-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 2px dashed var(--card-border);
+}
+
+.practice-step-text {
+  font-family: 'Jua', sans-serif;
+  font-size: 24px;
+  color: var(--dancheong-blue);
+}
+
+.practice-audio-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #F0F6FF 0%, #FFFFFF 100%);
+  border: 2px solid #C7D9F5;
+  border-radius: var(--radius-xl);
+  padding: 28px 20px;
+  margin-bottom: 24px;
+}
+
+.audio-btn-row {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.btn-audio-listen {
+  background-color: var(--dancheong-blue);
+  color: #FFFFFF;
+  font-family: 'Jua', sans-serif;
+  font-size: 26px;
+  border: none;
+  border-radius: var(--radius-xl);
+  padding: 16px 32px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 4px 12px rgba(46, 89, 138, 0.3);
+  transition: all 0.2s;
+}
+
+.btn-audio-listen:hover {
+  background-color: #214368;
+  transform: scale(1.03);
+}
+
+.btn-audio-slow {
+  background-color: #FFFFFF;
+  color: var(--dancheong-green);
+  border: 2px solid var(--dancheong-green);
+  font-family: 'Jua', sans-serif;
+  font-size: 22px;
+  border-radius: var(--radius-xl);
+  padding: 14px 22px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s;
+}
+
+.btn-audio-slow:hover {
+  background-color: var(--dancheong-green-soft);
+  transform: scale(1.03);
+}
+
+/* 4. 입력창 & 확인 버튼 */
+.practice-input-area {
+  margin-bottom: 20px;
+}
+
+.practice-input {
+  width: 100%;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 26px; /* 24px 이상 또박또박한 글씨체 */
+  font-weight: 700;
+  color: var(--text-main);
+  background-color: #FFFFFF;
+  border: 3px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.practice-input:focus {
+  border-color: var(--dancheong-blue);
+  box-shadow: 0 0 0 4px rgba(46, 89, 138, 0.15);
+}
+
+/* 5. 채점 피드백 상자 */
+.practice-feedback {
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  margin-bottom: 20px;
+  font-size: 20px;
+  animation: sejong-pop 0.4s ease-out 1 forwards;
+}
+
+.feedback-correct {
+  background-color: #ECFDF5;
+  border: 2px solid #10B981;
+  color: #065F46;
+  text-align: center;
+  font-family: 'Jua', sans-serif;
+  font-size: 26px;
+}
+
+.feedback-retry {
+  background-color: #FFFBEB;
+  border: 2px solid #F59E0B;
+  color: #92400E;
+}
+
+.feedback-wrong-detail {
+  background-color: #FFF5F5;
+  border: 2px solid var(--dancheong-red);
+  color: #7F1D1D;
+}
+
+.wrong-underline {
+  border-bottom: 3px solid var(--dancheong-red);
+  font-weight: 700;
+  color: var(--dancheong-red);
+  padding-bottom: 2px;
+}
+
+/* 6. 결과 화면 */
+.practice-fail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 18px 0 24px;
+  text-align: left;
+}
+
+.practice-fail-item {
+  background-color: #FFFFFF;
+  border: 2px solid var(--card-border);
+  border-left: 6px solid var(--dancheong-red);
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.practice-fail-text {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+

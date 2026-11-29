@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>슬기로운 받아쓰기 생활</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Supabase 공식 라이브러리 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="container">
+    <!-- 상단 헤더 영역 -->
+    <header class="app-header">
+      <div class="school-tag">부천북초등학교 4학년</div>
+      <h1>슬기로운 받아쓰기 생활</h1>
+      <p class="subtitle">초등학교 4학년 맞춤법 배움터</p>
+      <p class="cheer-text">기초부터 차근차근, 실력을 키워봐요</p>
+    </header>
+
+    <!-- 학생 상단 바 & 메뉴로 가기 버튼 -->
+    <div id="student-bar" class="student-nav-bar">
+      <div class="student-nav-badge">
+        <span>🏫 4학년 <span id="span-class-no">1</span>반 <span id="span-student-no">1</span>번</span>
+      </div>
+      <a href="student.html" class="btn-nav-home">🏠 학생 메뉴</a>
+    </div>
+
+    <!-- =========================================
+         1. 시작 화면: 추천 연습 & 유형 8개 선택
+         ========================================= -->
+    <section id="section-start" class="card">
+      <!-- 세종대왕 인사 & 말풍선 -->
+      <div class="sejong-wrap" style="padding-bottom: 6px;">
+        <div class="sejong-avatar-box">
+          <img 
+            src="images/sejong-smile.png" 
+            alt="세종대왕" 
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+          >
+          <span class="fallback-emoji" style="display:none;">👑</span>
+        </div>
+        <div class="sejong-bubble">
+          소리를 귀 기울여 잘 듣고,<br>
+          바른 글씨로 또박또박 써 보자꾸나!
+        </div>
+      </div>
+
+      <!-- 지금 할 일 안내 배너 -->
+      <div class="guide-banner">
+        <span class="guide-icon">👉</span>
+        <span>연습하고 싶은 방법을 아래에서 골라 주세요</span>
+      </div>
+
+      <!-- ⭐ 추천 연습 큰 카드 (내가 자주 틀린 유형 TOP 2) -->
+      <div id="recommend-card" class="practice-recommend-card">
+        <div class="practice-rec-title">⭐ 추천 연습 — 내가 자주 틀린 유형</div>
+        <div id="rec-loading" style="color: #92400E; padding: 12px; font-size: 19px;">
+          자주 틀린 유형을 분석하고 있어요... ⏳
+        </div>
+        <div id="rec-content" class="hidden">
+          <p id="rec-desc" class="practice-rec-desc"></p>
+          <div id="rec-badges" class="practice-badges-wrap"></div>
+          <button id="btn-rec-start" class="btn-rec-start">
+            <span id="btn-rec-text">⭐ 추천 연습 시작하기</span>
+            <span>▶</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 유형 8개 직접 선택 영역 -->
+      <div style="margin-top: 26px;">
+        <h3 class="section-title" style="margin-bottom: 6px;">🎯 원하는 맞춤법 유형 골라서 연습하기</h3>
+        <p style="color: var(--text-sub); font-size: 18px; margin-bottom: 14px;">
+          집중해서 연습하고 싶은 유형 하나를 골라 보세요.
+        </p>
+        <div class="practice-type-grid">
+          <button class="practice-type-btn" data-type="겹받침">
+            <span class="practice-type-icon">🔤</span>
+            <span>겹받침</span>
+          </button>
+          <button class="practice-type-btn" data-type="받침">
+            <span class="practice-type-icon">✍️</span>
+            <span>받침</span>
+          </button>
+          <button class="practice-type-btn" data-type="소리 나는 대로">
+            <span class="practice-type-icon">🗣️</span>
+            <span>소리 나는 대로</span>
+          </button>
+          <button class="practice-type-btn" data-type="된소리">
+            <span class="practice-type-icon">⚡</span>
+            <span>된소리</span>
+          </button>
+          <button class="practice-type-btn" data-type="모음">
+            <span class="practice-type-icon">🅰️</span>
+            <span>모음</span>
+          </button>
+          <button class="practice-type-btn" data-type="헷갈리는 말">
+            <span class="practice-type-icon">🤔</span>
+            <span>헷갈리는 말</span>
+          </button>
+          <button class="practice-type-btn" data-type="띄어쓰기">
+            <span class="practice-type-icon">␣</span>
+            <span>띄어쓰기</span>
+          </button>
+          <button class="practice-type-btn" data-type="문장부호">
+            <span class="practice-type-icon">❓</span>
+            <span>문장부호</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================
+         2. 문제 풀이 화면
+         ========================================= -->
+    <section id="section-play" class="card hidden">
+      <!-- 진행 바 & 유형 표시 -->
+      <div class="practice-progress-bar">
+        <div class="practice-step-text">
+          문제 <span id="current-q-index" style="color:var(--dancheong-red); font-size:28px;">1</span> / <span id="total-q-count">5</span>
+        </div>
+        <div id="play-type-badge" class="practice-type-badge">유형</div>
+      </div>
+
+      <!-- 소리 듣기 영역 -->
+      <div class="practice-audio-area">
+        <div class="audio-btn-row">
+          <button id="btn-audio-play" class="btn-audio-listen">
+            <span>🔊 [들어 보기]</span>
+          </button>
+          <button id="btn-audio-slow" class="btn-audio-slow">
+            <span>🐢 [천천히 다시]</span>
+          </button>
+        </div>
+        <p class="speech-hint-text">
+          소리가 안 나면 무음 모드를 끄고 볼륨을 올려 보세요.
+        </p>
+      </div>
+
+      <!-- 채점 피드백 영역 (1차 오답 힌트 또는 2차 해설/정답) -->
+      <div id="play-feedback-box" class="hidden"></div>
+
+      <!-- 학생 입력 영역 -->
+      <div id="play-input-container" class="practice-input-area">
+        <label for="practice-user-input" style="display:block; font-family:'Jua',sans-serif; font-size:21px; margin-bottom:8px; color:var(--text-main);">
+          ✏️ 들은 내용을 그대로 적어 보세요:
+        </label>
+        <input 
+          type="text" 
+          id="practice-user-input" 
+          class="practice-input" 
+          placeholder="소리를 듣고 여기에 적어요" 
+          autocomplete="off" 
+          autocorrect="off" 
+          autocapitalize="off" 
+          spellcheck="false"
+        >
+        <div id="input-error-msg" class="error-msg" style="display:none; text-align:center; margin-top:8px;"></div>
+      </div>
+
+      <!-- 버튼 영역 -->
+      <div style="display:flex; gap:12px; justify-content:center; margin-top:20px;">
+        <button id="btn-submit-answer" class="btn-primary-large" style="min-width: 200px;">
+          <span>확인</span>
+        </button>
+        <button id="btn-next-question" class="btn-primary-large hidden" style="background-color: var(--dancheong-green); min-width: 200px;">
+          <span>다음 문제 ▶</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- =========================================
+         3. 한 판 결과 화면
+         ========================================= -->
+    <section id="section-result" class="card hidden">
+      <!-- 세종대왕 일러스트 & 칭찬/격려 말풍선 -->
+      <div class="sejong-result-box">
+        <img 
+          id="result-sejong-img" 
+          src="images/sejong-clap.png" 
+          alt="세종대왕 결과" 
+          class="sejong-result-img"
+          onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+        >
+        <span class="fallback-emoji" style="display:none; font-size:70px; margin-bottom:12px;">👑</span>
+        <div id="result-sejong-bubble" class="sejong-bubble" style="max-width: 480px; text-align: center;">
+          참 잘했구나!
+        </div>
+      </div>
+
+      <!-- 점수 배너 -->
+      <div style="text-align: center; margin: 16px 0 24px;">
+        <div style="font-family:'Jua',sans-serif; font-size:32px; color:var(--dancheong-blue);">
+          5문제 중 <span id="result-score-number" style="color:var(--dancheong-red); font-size:42px;">5</span>문제 맞았어요!
+        </div>
+      </div>
+
+      <!-- 두 번 다 틀린 문제 복습 목록 -->
+      <div id="result-failed-container" class="hidden">
+        <h3 class="section-title" style="color:var(--dancheong-red); font-size:24px; margin-bottom:8px;">
+          🔍 이번 판에서 두 번 다 틀린 문제
+        </h3>
+        <p style="color:var(--text-sub); font-size:18px; margin-bottom:14px;">
+          바른 표기를 눈으로 또박또박 익히고 소리도 다시 들어 보세요.
+        </p>
+        <div id="result-failed-list" class="practice-fail-list">
+          <!-- 스크립트에서 채워짐 -->
+        </div>
+      </div>
+
+      <!-- 하단 액션 버튼 3개 -->
+      <div style="display:flex; flex-direction:column; gap:12px; margin-top:28px;">
+        <button id="btn-retry-failed" class="btn-primary-large hidden" style="background-color: var(--dancheong-red);">
+          <span>🔁 틀린 문제만 다시 연습하기</span>
+        </button>
+        <button id="btn-play-again" class="btn-primary-large" style="background-color: var(--dancheong-blue);">
+          <span>⭐ 한 판 더 연습하기</span>
+        </button>
+        <a href="student.html" class="btn-primary-card" style="text-align:center; padding:16px; font-size:22px; text-decoration:none;">
+          <span>🏠 학생 메뉴로 돌아가기</span>
+        </a>
+      </div>
+    </section>
+  </div>
+
+  <!-- 스크립트 연결: 설정, 세션, 자동분류기(고치지않음), 음성합성, 연습로직 -->
+  <script src="js/config.js"></script>
+  <script src="js/session.js"></script>
+  <script src="js/classify.js"></script>
+  <script src="js/speak.js"></script>
+  <script src="js/practice.js"></script>
+</body>
+</html>

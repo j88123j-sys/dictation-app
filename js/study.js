@@ -15,6 +15,9 @@ const unitContainer = document.getElementById("study-unit-container");
 // 1. 초기화 및 데이터 로드
 // ==========================================
 async function initStudy() {
+  if (window.Speak && Speak.initNotice) {
+    Speak.initNotice(".container");
+  }
   setupTabs();
   await loadFrequentWrongWords();
   await loadSentences();
@@ -260,35 +263,24 @@ function playSequentially(list, index, unitNo) {
   });
 }
 
-// 실제 Web Speech API 호출
+// 실제 Web Speech API 호출 (js/speak.js 모듈 사용)
 function speakText(text, onEnd) {
-  if (!("speechSynthesis" in window)) {
-    alert("이 브라우저는 음성 듣기를 지원하지 않습니다.");
+  if (window.Speak) {
+    Speak.speak(text, {
+      rate: 0.8,
+      onEnd: onEnd,
+      onError: () => { if (onEnd) onEnd(); }
+    });
+  } else {
     if (onEnd) onEnd();
-    return;
   }
-
-  window.speechSynthesis.cancel();
-
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "ko-KR";
-  utterance.rate = 0.8; // 천천히 또박또박
-
-  utterance.onend = () => {
-    if (onEnd) onEnd();
-  };
-
-  utterance.onerror = (e) => {
-    console.warn("음성 재생 중 오류:", e);
-    if (onEnd) onEnd();
-  };
-
-  window.speechSynthesis.speak(utterance);
 }
 
 // 음성 멈추기 및 초기화
 function stopCurrentSpeech() {
-  if ("speechSynthesis" in window) {
+  if (window.Speak) {
+    Speak.stop();
+  } else if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
   }
   if (currentPlayingTimeout) {

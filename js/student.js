@@ -758,7 +758,7 @@ function setupEventListeners() {
 
   // 학생 메뉴 3: 듣고 연습하기
   btnMenuPractice.addEventListener("click", () => {
-    alert("🎧 '듣고 연습하기'는 곧 열려요! 조금만 기다려 주세요. ⏳");
+    window.location.href = "practice.html";
   });
 
   // 단원 화면에서 메뉴로 돌아가기
