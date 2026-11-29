@@ -1,0 +1,5 @@
+# 암호나 개인 자료는 올리지 않기
+*암호*
+*.xlsx
+Thumbs.db
+desktop.ini
