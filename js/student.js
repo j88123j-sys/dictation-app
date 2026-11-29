@@ -63,6 +63,7 @@ const keypadCancel = document.getElementById("keypad-cancel");
 // 학생 메뉴
 const studentMenuSection = document.getElementById("student-menu-section");
 const btnMenuWrite = document.getElementById("btn-menu-write");
+const btnMenuExam = document.getElementById("btn-menu-exam");
 const btnMenuPractice = document.getElementById("btn-menu-practice");
 
 // 단원 선택
@@ -756,6 +757,15 @@ function setupEventListeners() {
   // 학생 메뉴 1: 받아쓰기 기록하기
   btnMenuWrite.addEventListener("click", startUnitSelection);
 
+  // 학생 메뉴 2: 받아쓰기 시험 (신규)
+  if (btnMenuExam) {
+    btnMenuExam.addEventListener("click", () => {
+      if (window.Exam) {
+        Exam.start("student");
+      }
+    });
+  }
+
   // 학생 메뉴 3: 듣고 연습하기
   btnMenuPractice.addEventListener("click", () => {
     window.location.href = "practice.html";
@@ -820,5 +830,27 @@ function escapeHtml(text) {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
 }
+
+// 시험 모드에서 직접 입력 제출하기로 넘어왔을 때 호출되는 전역 함수
+window.goToDictationInput = async function(unitData) {
+  if (!unitData) return;
+  // 문장 목록이 없으면 먼저 로드
+  if (allSentences.length === 0) {
+    try {
+      const { data, error } = await supabaseClient
+        .from("sentences")
+        .select("id, semester, unit_no, unit_title, sentence_no, answer_text")
+        .order("id", { ascending: true });
+      if (!error && data) {
+        allSentences = data;
+      }
+    } catch (e) {
+      console.warn("문장 로드 예외:", e);
+    }
+  }
+
+  // 해당 단원 선택 화면으로 즉시 전환
+  onSelectUnit(unitData);
+};
 
 document.addEventListener("DOMContentLoaded", initStudent);

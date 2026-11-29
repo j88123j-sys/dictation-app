@@ -48,6 +48,7 @@ const tKeypadCancel = document.getElementById("t-keypad-cancel");
 
 const dashClassNo = document.getElementById("dash-class-no");
 const teacherLogoutBtn = document.getElementById("teacher-logout-btn");
+const btnStartExamTeacher = document.getElementById("btn-start-exam-teacher");
 const periodButtons = document.querySelectorAll(".period-btn");
 
 const statTotalErrors = document.getElementById("stat-total-errors");
@@ -262,6 +263,15 @@ function setupDashboardEvents() {
   // 🤖 AI 문제 만들기 버튼
   if (btnGenerateAi) {
     btnGenerateAi.addEventListener("click", handleGenerateAi);
+  }
+
+  // 📢 받아쓰기 시험 진행 버튼 (교실 TV 모드)
+  if (btnStartExamTeacher) {
+    btnStartExamTeacher.addEventListener("click", () => {
+      if (window.Exam) {
+        Exam.start("teacher");
+      }
+    });
   }
 }
 

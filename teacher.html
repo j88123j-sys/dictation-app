@@ -92,7 +92,12 @@
           <h2>🏫 받아쓰기 오답 분석</h2>
           <span class="badge-class"><span id="dash-class-no">1</span>반</span>
         </div>
-        <button id="teacher-logout-btn" class="btn-logout">🚪 나가기</button>
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+          <button id="btn-start-exam-teacher" class="btn-primary-large" style="padding: 10px 20px; font-size: 18px; background-color: var(--dancheong-red, #c53c32);">
+            📢 받아쓰기 시험 진행
+          </button>
+          <button id="teacher-logout-btn" class="btn-logout">🚪 나가기</button>
+        </div>
       </div>
 
       <!-- 기간 선택 바 -->
@@ -315,10 +320,11 @@
     </section>
   </div>
 
-  <!-- 설정 파일, 세션 관리 파일, 음성 합성 모듈, 교사 스크립트 연결 -->
+  <!-- 설정 파일, 세션 관리 파일, 음성 합성 모듈, 시험 진행 모듈, 교사 스크립트 연결 -->
   <script src="js/config.js"></script>
   <script src="js/session.js"></script>
   <script src="js/speak.js"></script>
+  <script src="js/exam.js"></script>
   <script src="js/teacher.js"></script>
 </body>
 </html>
