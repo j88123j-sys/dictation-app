@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>슬기로운 받아쓰기 생활</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="container">
+    <!-- 상단 앱 제목 영역 -->
+    <header class="app-header">
+      <div class="school-tag">부천북초등학교 4학년</div>
+      <h1>슬기로운 받아쓰기 생활</h1>
+      <p class="subtitle">초등학교 4학년 맞춤법 배움터</p>
+      <p class="cheer-text">기초부터 차근차근, 실력을 키워봐요</p>
+    </header>
+
+    <!-- 세종대왕 캐릭터와 환영 말풍선 (sejong.png 훈민정음 책을 든 모습) -->
+    <div class="sejong-wrap">
+      <div class="sejong-avatar-box">
+        <img 
+          src="images/sejong.png" 
+          alt="세종대왕" 
+          onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+        >
+        <span class="fallback-emoji" style="display:none;">👑</span>
+      </div>
+      <div class="sejong-bubble">
+        어서 오너라!<br>
+        오늘도 바른 글씨로 써 보자꾸나.
+      </div>
+    </div>
+
+    <!-- 지금 할 일 안내 -->
+    <div class="guide-banner">
+      <span class="guide-icon">👉</span>
+      <span>아래에서 누구인지 골라 주세요</span>
+    </div>
+
+    <!-- 큰 카드 2개 (학생 / 선생님) -->
+    <div class="entry-card-grid">
+      <!-- 1. 학생으로 들어가기 -->
+      <a href="student.html" class="entry-card student">
+        <div class="entry-img-box">
+          <img 
+            src="images/student.png" 
+            alt="학생" 
+            class="entry-img"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+          >
+          <span class="entry-fallback-emoji" style="display:none;">🧒</span>
+        </div>
+        <div class="entry-title">학생으로 들어가기</div>
+        <div class="entry-desc">받아쓰기를 기록하고 공부해요</div>
+      </a>
+
+      <!-- 2. 선생님으로 들어가기 -->
+      <a href="teacher.html" class="entry-card teacher">
+        <div class="entry-img-box">
+          <img 
+            src="images/teacher.png" 
+            alt="선생님" 
+            class="entry-img"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+          >
+          <span class="entry-fallback-emoji" style="display:none;">👩‍🏫</span>
+        </div>
+        <div class="entry-title">선생님으로 들어가기</div>
+        <div class="entry-desc">우리 반 오답을 모아 분석해요</div>
+      </a>
+    </div>
+  </div>
+</body>
+</html>

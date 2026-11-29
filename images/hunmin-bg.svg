@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+  <defs>
+    <style>
+      .h-char {
+        fill: #8B6F47;
+        opacity: 0.17;
+        font-family: 'Noto Serif KR', 'Batang', '바탕', 'Nanum Myeongjo', serif;
+        font-weight: bold;
+        text-anchor: middle;
+        dominant-baseline: central;
+      }
+      .v-line {
+        stroke: #8B6F47;
+        stroke-width: 0.8;
+        opacity: 0.08;
+        stroke-dasharray: 6 6;
+      }
+    </style>
+  </defs>
+
+  <!-- 옛 한지 고서 세로 격자선 (연한 세로 점선) -->
+  <line class="v-line" x1="60" y1="0" x2="60" y2="600" />
+  <line class="v-line" x1="180" y1="0" x2="180" y2="600" />
+  <line class="v-line" x1="300" y1="0" x2="300" y2="600" />
+  <line class="v-line" x1="420" y1="0" x2="420" y2="600" />
+  <line class="v-line" x1="540" y1="0" x2="540" y2="600" />
+
+  <!-- 훈민정음 28자 1.5배 확대 및 고르게 흩뿌리기 -->
+  <!-- 닿소리 17자: ㄱ ㅋ ㆁ ㄷ ㅌ ㄴ ㅂ ㅍ ㅁ ㅈ ㅊ ㅅ ㆆ ㅎ ㅇ ㄹ ㅿ -->
+  <!-- 홀소리 11자: ㆍ ㅡ ㅣ ㅗ ㅏ ㅜ ㅓ ㅛ ㅑ ㅠ ㅕ -->
+
+  <!-- 1열 부근 (X: 40 ~ 130) -->
+  <text class="h-char" x="60" y="65" font-size="42" transform="rotate(-6 60 65)">ㄱ</text>
+  <text class="h-char" x="110" y="155" font-size="34" transform="rotate(8 110 155)">ㆍ</text>
+  <text class="h-char" x="50" y="255" font-size="48" transform="rotate(-4 50 255)">ㄴ</text>
+  <text class="h-char" x="120" y="350" font-size="40" transform="rotate(5 120 350)">ㄷ</text>
+  <text class="h-char" x="60" y="445" font-size="38" transform="rotate(-8 60 445)">ㆁ</text>
+  <text class="h-char" x="115" y="540" font-size="44" transform="rotate(7 115 540)">ㄹ</text>
+
+  <!-- 2열 부근 (X: 140 ~ 250) -->
+  <text class="h-char" x="180" y="55" font-size="40" transform="rotate(6 180 55)">ㅁ</text>
+  <text class="h-char" x="235" y="145" font-size="50" transform="rotate(-5 235 145)">ㅂ</text>
+  <text class="h-char" x="175" y="235" font-size="34" transform="rotate(4 175 235)">ㅡ</text>
+  <text class="h-char" x="225" y="325" font-size="44" transform="rotate(-7 225 325)">ㅅ</text>
+  <text class="h-char" x="175" y="420" font-size="38" transform="rotate(8 175 420)">ㅿ</text>
+  <text class="h-char" x="235" y="515" font-size="36" transform="rotate(-4 235 515)">ㅇ</text>
+
+  <!-- 3열 부근 (X: 260 ~ 370) -->
+  <text class="h-char" x="300" y="75" font-size="36" transform="rotate(-5 300 75)">ㅣ</text>
+  <text class="h-char" x="350" y="165" font-size="46" transform="rotate(7 350 165)">ㅈ</text>
+  <text class="h-char" x="290" y="275" font-size="40" transform="rotate(-6 290 275)">ㅊ</text>
+  <text class="h-char" x="355" y="375" font-size="48" transform="rotate(4 355 375)">ㅋ</text>
+  <text class="h-char" x="295" y="475" font-size="34" transform="rotate(-8 295 475)">ㅗ</text>
+  <text class="h-char" x="350" y="560" font-size="42" transform="rotate(6 350 560)">ㅌ</text>
+
+  <!-- 4열 부근 (X: 380 ~ 490) -->
+  <text class="h-char" x="420" y="65" font-size="44" transform="rotate(6 420 65)">ㅍ</text>
+  <text class="h-char" x="470" y="155" font-size="36" transform="rotate(-4 470 155)">ㅏ</text>
+  <text class="h-char" x="415" y="250" font-size="48" transform="rotate(5 415 250)">ㅎ</text>
+  <text class="h-char" x="475" y="340" font-size="42" transform="rotate(-7 475 340)">ㆆ</text>
+  <text class="h-char" x="415" y="440" font-size="36" transform="rotate(6 415 440)">ㅜ</text>
+  <text class="h-char" x="470" y="530" font-size="38" transform="rotate(-5 470 530)">ㅓ</text>
+
+  <!-- 5열 부근 (X: 500 ~ 580) -->
+  <text class="h-char" x="535" y="85" font-size="38" transform="rotate(-6 535 85)">ㅛ</text>
+  <text class="h-char" x="565" y="180" font-size="42" transform="rotate(8 565 180)">ㅑ</text>
+  <text class="h-char" x="525" y="285" font-size="36" transform="rotate(-4 525 285)">ㅠ</text>
+  <text class="h-char" x="560" y="385" font-size="42" transform="rotate(5 560 385)">ㅕ</text>
+  <text class="h-char" x="530" y="485" font-size="46" transform="rotate(-6 530 485)">ㄱ</text>
+  <text class="h-char" x="565" y="565" font-size="36" transform="rotate(7 565 565)">ㆍ</text>
+
+  <!-- 보조 여백 글자 -->
+  <text class="h-char" x="140" y="485" font-size="32" transform="rotate(-3 140 485)">ㅣ</text>
+  <text class="h-char" x="500" y="220" font-size="32" transform="rotate(4 500 220)">ㅿ</text>
+  <text class="h-char" x="320" y="25" font-size="34" transform="rotate(5 320 25)">ㆁ</text>
+</svg>

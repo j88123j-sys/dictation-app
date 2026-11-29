@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>슬기로운 받아쓰기 생활</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="container">
+    <!-- 상단 헤더 영역 -->
+    <header class="app-header">
+      <div class="school-tag">부천북초등학교 4학년</div>
+      <h1>슬기로운 받아쓰기 생활</h1>
+      <p class="subtitle">초등학교 4학년 맞춤법 배움터</p>
+      <p class="cheer-text">기초부터 차근차근, 실력을 키워봐요</p>
+    </header>
+
+    <!-- 세종대왕 작은 상단 바 & 메뉴로 가기 -->
+    <div class="student-nav-bar">
+      <div class="sejong-mini-bar" style="margin-bottom: 0;">
+        <img 
+          src="images/sejong-smile.png" 
+          alt="세종대왕" 
+          class="sejong-mini-img"
+          onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
+        >
+        <span style="display:none; font-size:26px;">👑</span>
+        <span class="student-nav-badge">
+          바른 문장을 소리 내어 읽어 봐요
+        </span>
+      </div>
+      <a href="student.html" class="btn-nav-home">🏠 학생 메뉴</a>
+    </div>
+
+    <!-- 지금 할 일 안내 배너 -->
+    <div class="guide-banner">
+      <span class="guide-icon">👉</span>
+      <span>소리를 들으며 바른 문장을 또박또박 눈으로 익혀 봐요</span>
+    </div>
+
+    <!-- 우리 반 자주 틀린 낱말 형광펜 안내 -->
+    <div style="background-color: var(--dancheong-yellow-soft); border-left: 5px solid var(--dancheong-yellow); padding: 12px 18px; border-radius: var(--radius-sm); font-size: 19px; font-weight: 700; color: #854D0E; margin-bottom: 22px;">
+      🖍️ <strong>노란 낱말</strong>은 우리 반 친구들이 자주 틀린 낱말이에요. 더 주의 깊게 살펴보세요!
+    </div>
+
+    <!-- 학기 탭 (1학기 / 2학기) -->
+    <div class="semester-tabs">
+      <button id="study-tab-sem1" class="semester-tab active" data-sem="1학기">1학기</button>
+      <button id="study-tab-sem2" class="semester-tab" data-sem="2학기">2학기</button>
+    </div>
+
+    <!-- 단원별 카드 컨테이너 -->
+    <div id="study-unit-container">
+      <div style="text-align: center; padding: 40px; color: var(--text-sub);">
+        교과서 문장을 불러오는 중입니다...
+      </div>
+    </div>
+  </div>
+
+  <!-- 설정, 세션, 공부 스크립트 연결 -->
+  <script src="js/config.js"></script>
+  <script src="js/session.js"></script>
+  <script src="js/study.js"></script>
+</body>
+</html>
