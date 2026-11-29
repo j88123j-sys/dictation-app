@@ -538,3 +538,216 @@ body {
   color: var(--text-muted);
   font-size: 16px;
 }
+
+/* =========================================
+   🤖 AI로 새 연습 문제 만들기 스타일
+   ========================================= */
+.ai-generator-panel {
+  background: linear-gradient(135deg, #F0FDF4 0%, #EFF6FF 100%);
+  border: 2px solid #BFDBFE;
+  border-radius: var(--radius-md);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.ai-controls-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-end;
+}
+
+.ai-select-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ai-select-group label {
+  font-size: 14px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.ai-select {
+  padding: 10px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background-color: #FFFFFF;
+  font-size: 16px;
+  color: var(--text-main);
+  outline: none;
+  cursor: pointer;
+}
+
+.ai-select:focus {
+  border-color: var(--primary-color);
+}
+
+.btn-ai-generate {
+  background-color: #2563EB;
+  color: #FFFFFF;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 11px 22px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.15s;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+}
+
+.btn-ai-generate:hover {
+  background-color: #1D4ED8;
+  transform: translateY(-2px);
+}
+
+.btn-ai-generate:disabled {
+  background-color: #94A3B8;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.ai-warning-banner {
+  background-color: #FEF3C7;
+  border: 1px solid #F59E0B;
+  color: #92400E;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.ai-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.ai-item-card {
+  background-color: #FFFFFF;
+  border: 2px solid #E2E8F0;
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  transition: border-color 0.15s;
+}
+
+.ai-item-card:hover {
+  border-color: #93C5FD;
+}
+
+.ai-card-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.ai-card-text {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  color: #0F172A;
+  line-height: 1.4;
+  flex: 1;
+}
+
+.ai-target-highlight {
+  background-color: #FEF08A;
+  color: #854D0E;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border-bottom: 2px solid #EAB308;
+}
+
+.ai-card-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  border-top: 1px dashed #E2E8F0;
+  padding-top: 12px;
+}
+
+.btn-ai-add {
+  background-color: #10B981;
+  color: #FFFFFF;
+  border: none;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-ai-add:hover {
+  background-color: #059669;
+}
+
+.btn-ai-edit {
+  background-color: #F8FAFC;
+  color: #334155;
+  border: 1px solid #CBD5E1;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-ai-edit:hover {
+  background-color: #F1F5F9;
+  border-color: #94A3B8;
+}
+
+.btn-ai-discard {
+  background-color: #FEE2E2;
+  color: #DC2626;
+  border: 1px solid #FCA5A5;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-ai-discard:hover {
+  background-color: #FECACA;
+}
+
+.ai-inline-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background-color: #F8FAFC;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #CBD5E1;
+  margin-top: 8px;
+}
+
+.ai-edit-input {
+  width: 100%;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 18px;
+  padding: 8px 12px;
+  border: 1px solid #94A3B8;
+  border-radius: 4px;
+  outline: none;
+}
+

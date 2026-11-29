@@ -54,5 +54,42 @@ const Session = {
       p_class: parseInt(classNo, 10),
       p_pin: String(pin)
     });
+  },
+
+  // 6. 교사 로그인 세션 (sessionStorage - 브라우저 닫으면 자동 삭제)
+  saveTeacher(classNo, pin) {
+    sessionStorage.setItem("teacher_class_no", String(classNo));
+    sessionStorage.setItem("teacher_pin", String(pin));
+  },
+
+  getTeacher() {
+    const classNo = sessionStorage.getItem("teacher_class_no");
+    const pin = sessionStorage.getItem("teacher_pin");
+    if (classNo && pin) {
+      return {
+        classNo: parseInt(classNo, 10),
+        pin: String(pin)
+      };
+    }
+    return null;
+  },
+
+  clearTeacher() {
+    sessionStorage.removeItem("teacher_class_no");
+    sessionStorage.removeItem("teacher_pin");
+  },
+
+  // 7. Supabase의 add_practice_item(p_class, p_pin, p_kind, p_text, p_type) 원격 함수 호출
+  async addPracticeItem(classNo, pin, kind, text, type) {
+    if (!supabaseClient) {
+      throw new Error("Supabase 연결이 설정되지 않았습니다.");
+    }
+    return await supabaseClient.rpc("add_practice_item", {
+      p_class: parseInt(classNo, 10),
+      p_pin: String(pin),
+      p_kind: String(kind),
+      p_text: String(text).trim(),
+      p_type: String(type).trim()
+    });
   }
 };

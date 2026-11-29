@@ -63,6 +63,16 @@ const studentRecentTbody = document.getElementById("student-recent-tbody");
 const badgeCheckCount = document.getElementById("badge-check-count");
 const checkTableTbody = document.getElementById("check-table-tbody");
 
+// AI 문제 만들기 관련 요소
+const aiTypeSelect = document.getElementById("ai-type-select");
+const aiKindSelect = document.getElementById("ai-kind-select");
+const aiCountSelect = document.getElementById("ai-count-select");
+const btnGenerateAi = document.getElementById("btn-generate-ai");
+const aiResultArea = document.getElementById("ai-result-area");
+const aiCardsList = document.getElementById("ai-cards-list");
+const badgeAiCount = document.getElementById("badge-ai-count");
+const aiAddedTbody = document.getElementById("ai-added-tbody");
+
 
 // ==========================================
 // 3. 초기화 및 세션 확인
@@ -75,9 +85,9 @@ function initTeacher() {
 
 // 브라우저 닫으면 사라지는 sessionStorage 확인
 function checkTeacherSession() {
-  const savedClass = sessionStorage.getItem("teacher_class_no");
-  if (savedClass) {
-    teacherClassNo = parseInt(savedClass, 10);
+  const teacher = Session.getTeacher();
+  if (teacher && teacher.classNo) {
+    teacherClassNo = teacher.classNo;
     showDashboard();
   } else {
     showLogin();
@@ -208,8 +218,8 @@ async function submitTeacherPin() {
     }
 
     if (data === true) {
-      // 맞으면 sessionStorage에만 저장 (브라우저 닫으면 자동 로그아웃)
-      sessionStorage.setItem("teacher_class_no", selectedLoginClass);
+      // 맞으면 sessionStorage에 저장 (브라우저 닫으면 자동 로그아웃)
+      Session.saveTeacher(selectedLoginClass, currentTeacherPin);
       teacherClassNo = selectedLoginClass;
       closeKeypad();
       showDashboard();
@@ -234,7 +244,7 @@ async function submitTeacherPin() {
 function setupDashboardEvents() {
   // 나가기 버튼
   teacherLogoutBtn.addEventListener("click", () => {
-    sessionStorage.removeItem("teacher_class_no");
+    Session.clearTeacher();
     teacherClassNo = null;
     showLogin();
   });
@@ -248,6 +258,11 @@ function setupDashboardEvents() {
       fetchClassData();
     });
   });
+
+  // 🤖 AI 문제 만들기 버튼
+  if (btnGenerateAi) {
+    btnGenerateAi.addEventListener("click", handleGenerateAi);
+  }
 }
 
 // 기간 날짜 계산
@@ -299,6 +314,8 @@ async function fetchClassData() {
     renderStudentFilter();
     // 5) 선생님 확인 목록 테이블
     renderCheckTable();
+    // 6) 우리 반이 추가한 AI 문제 목록
+    await fetchAiAddedItems();
 
   } catch (err) {
     console.error("통신 예외:", err);
@@ -689,9 +706,284 @@ async function confirmCurrentType(errorId) {
   }
 }
 
+// ==========================================
+// 8. 🤖 AI로 새 연습 문제 만들기 및 우리 반 추가 문제
+// ==========================================
+
+// AI 문제 생성 요청
+async function handleGenerateAi() {
+  const teacher = Session.getTeacher();
+  if (!teacher || !teacher.classNo || !teacher.pin) {
+    alert("선생님 로그인 정보가 없습니다. 다시 로그인해 주세요.");
+    return;
+  }
+
+  const errorType = aiTypeSelect.value;
+  const kind = aiKindSelect.value; // 'sentence' 또는 'word'
+  const count = parseInt(aiCountSelect.value, 10) || 3;
+
+  btnGenerateAi.disabled = true;
+  btnGenerateAi.innerHTML = `<span>⏳ AI가 문제를 만드는 중...</span>`;
+
+  try {
+    const res = await fetch("/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        class_no: teacher.classNo,
+        teacher_pin: teacher.pin,
+        error_type: errorType,
+        kind: kind,
+        count: count
+      })
+    });
+
+    if (!res.ok) {
+      let errMsg = "문제를 생성하지 못했습니다.";
+      try {
+        const errJson = await res.json();
+        if (errJson && errJson.error) errMsg = errJson.error;
+      } catch (e) {
+        if (res.status === 404) {
+          errMsg = "서버 함수(/api/generate)를 찾을 수 없습니다. 배포된 Cloudflare Pages 사이트에서 확인해 주세요.";
+        }
+      }
+      alert("⚠️ " + errMsg);
+      return;
+    }
+
+    const items = await res.json();
+    if (!items || items.length === 0) {
+      alert("AI가 문제를 생성하지 못했습니다. 다시 시도해 주세요.");
+      return;
+    }
+
+    // 결과 카드 렌더링
+    renderAiCards(items, errorType, kind);
+
+  } catch (err) {
+    console.error("AI 생성 통신 예외:", err);
+    alert("⚠️ 서버와 통신할 수 없습니다. 배포된 사이트에서 열었는지 확인해 주세요.");
+  } finally {
+    btnGenerateAi.disabled = false;
+    btnGenerateAi.innerHTML = `<span>🤖 문제 만들기</span>`;
+  }
+}
+
+// 생성된 카드들 렌더링
+function renderAiCards(items, errorType, kind) {
+  aiResultArea.classList.remove("hidden");
+  aiCardsList.innerHTML = "";
+
+  items.forEach((item, idx) => {
+    const card = document.createElement("div");
+    card.className = "ai-item-card";
+    card.id = `ai-card-${idx}`;
+
+    let displayText = escapeHtml(item.text);
+    if (item.target_word) {
+      const escapedTarget = escapeHtml(item.target_word);
+      displayText = displayText.replace(escapedTarget, `<span class="ai-target-highlight">${escapedTarget}</span>`);
+    }
+
+    card.innerHTML = `
+      <div class="ai-card-content">
+        <div class="ai-card-text" id="ai-text-${idx}">${displayText}</div>
+        <button class="btn-speak-one" onclick="Speak.speak('${escapeForSpeech(item.text)}', { rate: 0.8 });" title="소리 듣기">
+          🔊
+        </button>
+      </div>
+      <div class="ai-card-actions">
+        <button class="btn-ai-add" onclick="addAiItem('${kind}', '${escapeForSpeech(item.text)}', '${escapeForSpeech(errorType)}', 'ai-card-${idx}')">
+          ✅ 추가
+        </button>
+        <button class="btn-ai-edit" onclick="toggleEditAiCard(${idx})">
+          ✏️ 고쳐서 추가
+        </button>
+        <button class="btn-ai-discard" onclick="discardAiCard('ai-card-${idx}')">
+          ❌ 버리기
+        </button>
+      </div>
+      <div id="ai-editor-${idx}" class="ai-inline-editor hidden">
+        <label style="font-size:14px; font-weight:700; color:#475569;">✏️ 문장/낱말 수정하기:</label>
+        <input type="text" id="ai-edit-input-${idx}" class="ai-edit-input" value="${escapeHtml(item.text)}">
+        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;">
+          <button class="btn-ai-add" onclick="submitEditedAiItem(${idx}, '${kind}', '${escapeForSpeech(errorType)}')">
+            💾 고친 내용으로 추가
+          </button>
+          <button class="btn-ai-edit" onclick="toggleEditAiCard(${idx})">
+            취소
+          </button>
+        </div>
+      </div>
+    `;
+
+    aiCardsList.appendChild(card);
+  });
+}
+
+// 인라인 에디터 열고 닫기
+function toggleEditAiCard(idx) {
+  const editor = document.getElementById(`ai-editor-${idx}`);
+  if (editor) {
+    editor.classList.toggle("hidden");
+  }
+}
+
+// 고쳐서 추가 제출
+async function submitEditedAiItem(idx, kind, errorType) {
+  const input = document.getElementById(`ai-edit-input-${idx}`);
+  if (!input) return;
+  const editedText = input.value.trim();
+  if (!editedText) {
+    alert("문장 또는 낱말을 입력해 주세요.");
+    return;
+  }
+  await addAiItem(kind, editedText, errorType, `ai-card-${idx}`);
+}
+
+// 카드 버리기
+function discardAiCard(cardId) {
+  const card = document.getElementById(cardId);
+  if (card) {
+    card.remove();
+  }
+  if (aiCardsList.children.length === 0) {
+    aiResultArea.classList.add("hidden");
+  }
+}
+
+// Supabase add_practice_item RPC로 저장
+async function addAiItem(kind, text, errorType, cardId) {
+  const teacher = Session.getTeacher();
+  if (!teacher || !teacher.classNo || !teacher.pin) {
+    alert("선생님 로그인 정보가 없습니다.");
+    return;
+  }
+
+  try {
+    const { data, error } = await Session.addPracticeItem(
+      teacher.classNo,
+      teacher.pin,
+      kind,
+      text,
+      errorType
+    );
+
+    if (error) {
+      console.error("add_practice_item 오류:", error);
+      alert("문제를 추가하지 못했습니다: " + (error.message || error.details || ""));
+      return;
+    }
+
+    // 성공 시 카드 애니메이션 후 제거
+    const card = document.getElementById(cardId);
+    if (card) {
+      card.style.transition = "all 0.3s ease";
+      card.style.opacity = "0";
+      card.style.transform = "translateX(30px)";
+      setTimeout(() => {
+        card.remove();
+        if (aiCardsList.children.length === 0) {
+          aiResultArea.classList.add("hidden");
+        }
+      }, 300);
+    }
+
+    alert(`🎉 [${errorType}] 새 연습 문제가 추가되었습니다!`);
+
+    // 우리 반이 추가한 AI 문제 목록 새로고침
+    await fetchAiAddedItems();
+
+  } catch (err) {
+    console.error("문제 추가 예외:", err);
+    alert("문제를 추가하는 중 오류가 발생했습니다.");
+  }
+}
+
+// 우리 반이 추가한 AI 문제 목록 조회
+async function fetchAiAddedItems() {
+  if (!teacherClassNo) return;
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("practice_items")
+      .select("*")
+      .eq("source", "ai")
+      .eq("added_by_class", teacherClassNo)
+      .order("id", { ascending: false });
+
+    if (error) {
+      console.warn("우리 반 AI 문제 조회 실패:", error);
+      aiAddedTbody.innerHTML = `<tr><td colspan="5" class="empty-state">목록을 불러오지 못했습니다.</td></tr>`;
+      return;
+    }
+
+    const items = data || [];
+    badgeAiCount.textContent = `${items.length}건`;
+
+    if (items.length === 0) {
+      aiAddedTbody.innerHTML = `
+        <tr>
+          <td colspan="5" class="empty-state">
+            아직 우리 반에서 추가한 AI 문제가 없습니다.<br>
+            위에서 'AI로 새 연습 문제 만들기'를 해보세요!
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    aiAddedTbody.innerHTML = items.map(item => {
+      const promptText = (item.prompt_text || item.text || item.answer_text || "").trim();
+      const errorType = item.error_type || item.type || "맞춤법";
+      const kindLabel = (item.item_type === "word" || item.kind === "word" || !promptText.includes(" ")) ? "낱말" : "문장";
+      const dateStr = item.created_at ? item.created_at.slice(0, 10) : "-";
+
+      return `
+        <tr>
+          <td>
+            <span style="background:#F1F5F9; color:#475569; padding:2px 8px; border-radius:4px; font-size:13px; font-weight:700;">
+              ${kindLabel}
+            </span>
+          </td>
+          <td>
+            <span class="badge-class" style="background:#EEF2FF; color:#4338CA; font-size:13px;">
+              ${escapeHtml(errorType)}
+            </span>
+          </td>
+          <td style="font-weight:700; font-size:16px;">
+            ${escapeHtml(promptText)}
+          </td>
+          <td style="text-align:center;">
+            <button class="btn-speak-one" style="width:36px; height:36px; font-size:16px; margin:0 auto;" onclick="Speak.speak('${escapeForSpeech(promptText)}', { rate: 0.8 });" title="소리 듣기">
+              🔊
+            </button>
+          </td>
+          <td style="font-size:13px; color:#64748B;">
+            ${dateStr}
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+  } catch (err) {
+    console.error("fetchAiAddedItems 예외:", err);
+  }
+}
+
 // 전역 함수로 노출 (onclick 속성에서 접근 가능)
 window.updateErrorType = updateErrorType;
 window.confirmCurrentType = confirmCurrentType;
+window.addAiItem = addAiItem;
+window.toggleEditAiCard = toggleEditAiCard;
+window.submitEditedAiItem = submitEditedAiItem;
+window.discardAiCard = discardAiCard;
+
+function escapeForSpeech(text) {
+  if (!text) return "";
+  return String(text).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
 
 // XSS 방지 치환 함수
 function escapeHtml(text) {

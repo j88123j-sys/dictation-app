@@ -21,6 +21,7 @@
 - 소리 내어 불러주기: 브라우저 내장 **Web Speech API** (`speechSynthesis`, `lang = "ko-KR"`). 외부 유료 API 쓰지 않기.
 - 비밀 키 규칙: 화면 코드(브라우저에서 보이는 파일)에는 Supabase **anon(공개) 키만** 넣는다.
   Gemini API 키 같은 비밀 키는 절대 화면 코드나 GitHub에 올리지 않는다.
+  Gemini 키는 Cloudflare 비밀 변수 GEMINI_API_KEY에만 둔다.
   (필요해지면 Supabase Edge Function 또는 Cloudflare Worker 안에 둔다.)
 - Supabase 테이블에는 **RLS(행 단위 보안)**를 켜고, 필요한 읽기/쓰기만 허용한다.
 - 개인정보: 학생 **이름은 저장하지 않는다**. 학생 번호(1~30)만 쓴다.
