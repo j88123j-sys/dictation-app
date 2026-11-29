@@ -1042,6 +1042,8 @@ const Exam = {
 
       // ----------------------------------------------------
       // ② exam_lines 10줄 저장
+      // 표의 칸: id(자동), exam_id, sentence_no, sentence_id,
+      // ai_text, ai_unsure, student_flag, final_text, teacher_edited, is_correct
       // ----------------------------------------------------
       const linesToInsert = [];
       for (let no = 1; no <= 10; no++) {
@@ -1049,12 +1051,15 @@ const Exam = {
         const unitSentence = this.unitSentences.find(s => s.sentence_no === no);
 
         linesToInsert.push({
-          submission_id: submissionId,
-          sentence_no: no,
-          sentence_id: unitSentence ? unitSentence.id : null,
-          ai_text: item.text,
+          exam_id: submissionId, // exam_submissions 표의 id
+          sentence_no: Number(no),
+          sentence_id: unitSentence ? unitSentence.id : null, // sentences 표의 id
+          ai_text: String(item.text || ""),
           ai_unsure: Boolean(item.unsure),
-          student_flag: Boolean(item.student_flag)
+          student_flag: Boolean(item.student_flag),
+          final_text: null,
+          teacher_edited: false,
+          is_correct: null
         });
       }
 
@@ -1064,6 +1069,18 @@ const Exam = {
 
       if (linesError) {
         console.error("2단계 실패 (exam_lines):", linesError);
+
+        // 4. exam_lines 저장 실패 시 방금 만든 exam_submissions 한 줄 삭제 (반쪽짜리 기록 방지)
+        try {
+          await supabaseClient
+            .from("exam_submissions")
+            .delete()
+            .eq("id", submissionId);
+        } catch (delErr) {
+          console.error("exam_submissions 롤백 삭제 오류:", delErr);
+        }
+
+        // 3. 실패 시 "저장하지 못했어요" + error.message 안내
         showSubmitFailure("2단계: exam_lines 저장", linesError.message);
         return;
       }

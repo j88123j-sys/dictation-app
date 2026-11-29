@@ -1226,7 +1226,7 @@ async function openExamReviewModal(submissionId) {
     const { data: lines, error: lineErr } = await supabaseClient
       .from("exam_lines")
       .select("*")
-      .eq("submission_id", submissionId)
+      .eq("exam_id", submissionId)
       .order("sentence_no");
 
     if (lineErr || !lines) {
@@ -1582,7 +1582,7 @@ async function fetchAiAccuracyStats() {
     const { data: lines, error: lineErr } = await supabaseClient
       .from("exam_lines")
       .select("teacher_edited")
-      .in("submission_id", subIds);
+      .in("exam_id", subIds);
 
     if (lineErr || !lines || lines.length === 0) {
       aiAccuracyPercent.textContent = "- %";
