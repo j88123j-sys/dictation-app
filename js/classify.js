@@ -152,6 +152,33 @@
     return "기타";
   }
 
+
+  // ---------- 보조용언 띄어쓰기 허용 (한글 맞춤법 제47항) ----------
+  // "-아/-어" 뒤의 보조용언(버리다, 주다, 보다, 놓다, 두다, 가다, 오다, 내다, 드리다)은
+  // 띄어 써도, 붙여 써도 맞음: 삼켜 버렸지 = 삼켜버렸지, 해 주십시오 = 해주십시오
+  const AUX_START = ["버리", "버려", "버렸", "버린", "버릴", "주", "줘", "줬", "준", "줄", "보", "봐", "봤", "본", "볼",
+    "놓", "놔", "놨", "두", "둬", "뒀", "둔", "둘", "가", "갔", "간", "갈", "오", "와", "왔", "온", "올",
+    "내", "냈", "낸", "낼", "드리", "드려", "드렸"];
+  const A_EO_ENDINGS = new Set(["ㅏ", "ㅓ", "ㅕ", "ㅐ", "ㅘ", "ㅝ", "ㅙ", "ㅞ", "ㅔ", "ㅖ"]);
+  function endsWithAEo(word) {
+    const last = [...word].pop();
+    const sp = last && split(last);
+    return !!(sp && !sp.jong && A_EO_ENDINGS.has(sp.jung));
+  }
+  function isAuxSpacing(a, b) {
+    // a, b: 같은 글자이고 공백만 다른 두 표기. 공백이 다른 자리가 모두 보조용언 앞이면 true
+    const A = a.replace(/\s+/g, " ").trim(), B = b.replace(/\s+/g, " ").trim();
+    if (A.replace(/ /g, "") !== B.replace(/ /g, "")) return false;
+    const gaps = s => { const g = new Set(); let i = 0; for (const ch of s) { if (ch === " ") g.add(i); else i++; } return g; };
+    const ga = gaps(A), gb = gaps(B), chars = [...A.replace(/ /g, "")];
+    const diff = [...ga].filter(x => !gb.has(x)).concat([...gb].filter(x => !ga.has(x)));
+    if (!diff.length) return false;
+    return diff.every(pos => {
+      const before = chars.slice(0, pos).join(""), after = chars.slice(pos).join("");
+      return endsWithAEo(before) && AUX_START.some(x => after.startsWith(x));
+    });
+  }
+
   // ---------- 문장 비교 ----------
   const PUNCT = /[.,?!~·…"'“”‘’]/g;
   function words(t) { return t.trim().split(/\s+/).filter(Boolean); }
@@ -183,7 +210,8 @@
 
     const aJoined = aw.join(" "), wJoined = ww.join(" ");
     if (aJoined.replace(/\s/g, "") === wJoined.replace(/\s/g, "")) {
-      out.push({ correct_word: aJoined, written_word: wJoined, error_type: "띄어쓰기" });
+      const parts = align(aw, ww).filter(([ga, gw]) => !isAuxSpacing(ga.join(" "), gw.join(" ")));
+      for (const [ga, gw] of parts) out.push({ correct_word: ga.join(" "), written_word: gw.join(" "), error_type: "띄어쓰기" });
       return out;
     }
 
@@ -193,7 +221,7 @@
     for (const [ga, gw] of pairs) {
       const ca = ga.join(" "), cw = gw.join(" ");
       if (!ga.length || !gw.length) { found.push({ correct_word: ca, written_word: cw, error_type: "기타" }); continue; }
-      if (ga.length !== gw.length) found.push({ correct_word: ca, written_word: cw, error_type: "띄어쓰기" });
+      if (ga.length !== gw.length && !isAuxSpacing(ca, cw)) found.push({ correct_word: ca, written_word: cw, error_type: "띄어쓰기" });
       const t = classifyWord(ga.join(""), gw.join(""));
       if (t) found.push({ correct_word: ca, written_word: cw, error_type: t });
     }
@@ -233,8 +261,12 @@
     return pairs.filter(([a, w]) => a.join(" ") !== w.join(" "));
   }
 
-  const api = { classifySentence, classifyWord, soundForms };
+  // 맞았는지 판단 (보조용언 띄어쓰기 허용 포함)
+  function isCorrect(answer, written) { return classifySentence(answer, written).length === 0; }
+
+  const api = { classifySentence, classifyWord, soundForms, isCorrect };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.classifySentence = classifySentence;
   global.classifyWord = classifyWord;
+  global.isCorrect = isCorrect;
 })(typeof window !== "undefined" ? window : globalThis);
