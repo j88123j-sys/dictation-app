@@ -126,6 +126,35 @@
         </div>
       </div>
 
+      <!-- 2.5 📸 사진 제출 확인 카드 (8-3) -->
+      <div class="dash-card">
+        <div class="dash-card-header">
+          <h3 class="dash-card-title">
+            📸 사진 제출 확인
+            <span id="badge-photo-count" class="badge-class" style="background:#fee2e2; color:#dc2626; font-size:13px;">0건</span>
+          </h3>
+          <span style="font-size: 14px; color: #64748b;">학생들이 공책 사진으로 제출한 시험을 확인하고 점수를 확정해 주세요.</span>
+        </div>
+
+        <div style="overflow-x: auto;">
+          <table class="check-table">
+            <thead>
+              <tr>
+                <th style="width: 100px;">제출 일시</th>
+                <th style="width: 70px;">번호</th>
+                <th>단원</th>
+                <th style="width: 110px;">AI 잠정 점수</th>
+                <th style="width: 120px;">주의 표시</th>
+                <th style="width: 130px; text-align: center;">검토</th>
+              </tr>
+            </thead>
+            <tbody id="photo-pending-tbody">
+              <!-- 자바스크립트로 렌더링 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- 3. 반 전체 보기 (가로 막대그래프 + TOP 5 낱말) -->
       <div class="dash-card">
         <div class="dash-card-header">
@@ -317,13 +346,80 @@
         </div>
       </div>
 
+      <!-- 8. 🤖 AI 글씨 읽기 정확도 카드 (8-3) -->
+      <div class="ai-accuracy-card">
+        <div class="ai-accuracy-title">
+          <span>🤖 AI 글씨 읽기 정확도 (교사 확인 완료 기준)</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:16px;">
+          <span id="ai-accuracy-details" style="font-size: 16px; color: #6B21A8; font-weight: 700;">
+            확인된 시험이 아직 없습니다
+          </span>
+          <span id="ai-accuracy-percent" class="ai-accuracy-rate">- %</span>
+        </div>
+      </div>
+
     </section>
   </div>
 
-  <!-- 설정 파일, 세션 관리 파일, 음성 합성 모듈, 시험 진행 모듈, 교사 스크립트 연결 -->
+  <!-- 📸 사진 제출 상세 검토 모달창 (8-3) -->
+  <div id="exam-review-modal" class="review-modal-overlay hidden">
+    <div class="review-modal-content">
+      <!-- 헤더 -->
+      <div class="review-modal-header">
+        <div class="review-modal-title">
+          <span>📸 공책 사진 및 채점 검토</span>
+          <span id="modal-review-subinfo" style="font-size: 16px; color: #475569; font-family: 'Noto Sans KR', sans-serif;"></span>
+        </div>
+        <button id="btn-close-review-modal" class="btn-exam-close" style="font-size: 16px;">✕ 닫기</button>
+      </div>
+
+      <!-- 본문 (좌우 2열) -->
+      <div class="review-modal-body">
+        <!-- 좌측: 공책 사진 -->
+        <div class="review-photo-pane">
+          <img id="modal-review-photo" class="review-photo-img" src="" alt="공책 사진">
+          <div class="review-photo-hint">🔍 사진을 클릭하면 크게 확대할 수 있습니다</div>
+        </div>
+
+        <!-- 우측: 1~10번 문장 줄 검토 -->
+        <div class="review-lines-pane">
+          <!-- 점수 요약 바 -->
+          <div class="review-score-summary">
+            <div>
+              <span style="font-size: 15px; color: #475569;">확정 점수:</span>
+              <strong id="modal-confirmed-score" style="font-size: 24px; color: #1E3A8A; margin-left: 6px;">0 / 10</strong>
+            </div>
+            <span style="font-size: 13px; color: #64748b;">* 노란 표시는 학생 요청 또는 인식 주의 줄입니다</span>
+          </div>
+
+          <!-- 1~10줄 카드 컨테이너 -->
+          <div id="modal-review-lines-container" style="display: flex; flex-direction: column; gap: 10px;">
+            <!-- 자바스크립트로 렌더링 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 푸터 -->
+      <div class="review-modal-footer">
+        <span style="font-size: 14px; color: #64748b;">
+          확인 완료 시 틀린 문제는 자동으로 오답 분석에 반영되고, 사진은 즉시 삭제됩니다.
+        </span>
+        <div style="display: flex; gap: 10px;">
+          <button id="btn-cancel-review" class="btn-confirm-edit" style="background:#F1F5F9; color:#475569; border:1px solid #CBD5E1;">취소</button>
+          <button id="btn-confirm-review-done" class="btn-primary-large" style="background-color: #10B981; padding: 10px 24px; font-size: 18px;">
+            <span>✅ 확인 완료 및 저장</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 설정 파일, 세션 관리 파일, 음성 합성 모듈, 시험 진행 모듈, 분류기, 교사 스크립트 연결 -->
   <script src="js/config.js"></script>
   <script src="js/session.js"></script>
   <script src="js/speak.js"></script>
+  <script src="js/classify.js"></script>
   <script src="js/exam.js"></script>
   <script src="js/teacher.js"></script>
 </body>

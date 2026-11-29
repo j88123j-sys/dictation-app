@@ -34,6 +34,11 @@ let selectedStudentDetailNo = null;// 현재 선택된 학생 번호
 let classChartInstance = null;     // 반 전체 Chart 인스턴스
 let studentChartInstance = null;   // 학생 Chart 인스턴스
 
+// 8-3 사진 제출 검토 관련 상태 변수
+let pendingExamSubmissions = [];    // 미확인 시험 제출 목록
+let currentReviewSubmission = null; // 현재 검토 중인 제출건
+let currentReviewLines = [];        // 현재 검토 중인 10개 줄 데이터
+
 // DOM 요소
 const loginSection = document.getElementById("teacher-login-section");
 const dashboardSection = document.getElementById("teacher-dashboard-section");
@@ -73,6 +78,21 @@ const aiResultArea = document.getElementById("ai-result-area");
 const aiCardsList = document.getElementById("ai-cards-list");
 const badgeAiCount = document.getElementById("badge-ai-count");
 const aiAddedTbody = document.getElementById("ai-added-tbody");
+
+// 8-3 사진 제출 확인 및 AI 정확도 관련 요소
+const badgePhotoCount = document.getElementById("badge-photo-count");
+const photoPendingTbody = document.getElementById("photo-pending-tbody");
+const aiAccuracyPercent = document.getElementById("ai-accuracy-percent");
+const aiAccuracyDetails = document.getElementById("ai-accuracy-details");
+
+const examReviewModal = document.getElementById("exam-review-modal");
+const btnCloseReviewModal = document.getElementById("btn-close-review-modal");
+const btnCancelReview = document.getElementById("btn-cancel-review");
+const btnConfirmReviewDone = document.getElementById("btn-confirm-review-done");
+const modalReviewPhoto = document.getElementById("modal-review-photo");
+const modalReviewSubinfo = document.getElementById("modal-review-subinfo");
+const modalConfirmedScore = document.getElementById("modal-confirmed-score");
+const modalReviewLinesContainer = document.getElementById("modal-review-lines-container");
 
 
 // ==========================================
@@ -273,6 +293,22 @@ function setupDashboardEvents() {
       }
     });
   }
+
+  // 8-3 사진 제출 검토 모달 이벤트
+  if (btnCloseReviewModal) {
+    btnCloseReviewModal.addEventListener("click", closeExamReviewModal);
+  }
+  if (btnCancelReview) {
+    btnCancelReview.addEventListener("click", closeExamReviewModal);
+  }
+  if (modalReviewPhoto) {
+    modalReviewPhoto.addEventListener("click", () => {
+      modalReviewPhoto.classList.toggle("is-zoomed");
+    });
+  }
+  if (btnConfirmReviewDone) {
+    btnConfirmReviewDone.addEventListener("click", confirmExamReviewDone);
+  }
 }
 
 // 기간 날짜 계산
@@ -326,6 +362,10 @@ async function fetchClassData() {
     renderCheckTable();
     // 6) 우리 반이 추가한 AI 문제 목록
     await fetchAiAddedItems();
+    // 7) 8-3 사진 제출 확인 목록 조회
+    await fetchPendingExamSubmissions();
+    // 8) 8-3 AI 글씨 읽기 정확도 통계 조회
+    await fetchAiAccuracyStats();
 
   } catch (err) {
     console.error("통신 예외:", err);
@@ -982,6 +1022,550 @@ async function fetchAiAddedItems() {
   }
 }
 
+// ==========================================
+// 8-3. 📸 사진 제출 확인 및 상세 검토 모달
+// ==========================================
+
+// 우리 반 사진 제출 대기 목록 조회
+async function fetchPendingExamSubmissions() {
+  if (!photoPendingTbody) return;
+
+  try {
+    const { data: subs, error } = await supabaseClient
+      .from("exam_submissions")
+      .select(`
+        id, class_no, student_no, semester, unit_no, ai_score, photo_path, status, created_at,
+        exam_lines(sentence_no, ai_unsure, student_flag)
+      `)
+      .eq("class_no", teacherClassNo)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      // exam_lines 외래키 릴레이션이 직접 연결되지 않은 경우 대비 fallback
+      console.warn("exam_submissions 조인 조회 오류, 단일 쿼리로 대체:", error);
+      const { data: plainSubs, error: plainErr } = await supabaseClient
+        .from("exam_submissions")
+        .select("*")
+        .eq("class_no", teacherClassNo)
+        .eq("status", "pending")
+        .order("created_at", { ascending: false });
+
+      if (plainErr) {
+        console.error("plainSubs 오류:", plainErr);
+        photoPendingTbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="empty-state">사진 제출 데이터를 불러오지 못했습니다.</td>
+          </tr>
+        `;
+        return;
+      }
+      renderPendingSubmissionsTable(plainSubs || []);
+      return;
+    }
+
+    renderPendingSubmissionsTable(subs || []);
+  } catch (err) {
+    console.error("fetchPendingExamSubmissions 예외:", err);
+  }
+}
+
+// 사진 제출 대기 테이블 렌더링
+function renderPendingSubmissionsTable(subs) {
+  pendingExamSubmissions = subs;
+  if (badgePhotoCount) {
+    badgePhotoCount.textContent = `${subs.length}건`;
+  }
+
+  if (subs.length === 0) {
+    photoPendingTbody.innerHTML = `
+      <tr>
+        <td colspan="6" class="empty-state">
+          확인 대기 중인 공책 사진 제출이 없습니다. ✨
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  photoPendingTbody.innerHTML = subs.map(sub => {
+    const lines = sub.exam_lines || [];
+    const attentionLines = lines.filter(l => l.ai_unsure || l.student_flag);
+    const attentionCount = attentionLines.length;
+
+    let attentionBadge = `<span style="color:#10B981; font-weight:700;">정상</span>`;
+    if (attentionCount > 0) {
+      attentionBadge = `<span class="badge-review-flag" style="font-size:12px; padding:3px 8px;">⚠️ ${attentionCount}줄 주의</span>`;
+    }
+
+    const createdStr = sub.created_at ? sub.created_at.replace("T", " ").slice(0, 16) : "-";
+    const aiScoreStr = typeof sub.ai_score === "number" ? `${sub.ai_score} / 10` : "-";
+
+    return `
+      <tr>
+        <td style="font-size: 13px; color: #64748B;">${createdStr}</td>
+        <td><strong>${sub.student_no}번</strong></td>
+        <td>${sub.semester}학기 ${sub.unit_no}단원</td>
+        <td style="font-weight: 700; color: #1E3A8A;">${aiScoreStr}</td>
+        <td>${attentionBadge}</td>
+        <td style="text-align: center;">
+          <button class="btn-review-action" onclick="openExamReviewModal('${sub.id}')">
+            검토하기 ▶
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+// 상세 검토 모달 열기
+async function openExamReviewModal(submissionId) {
+  if (!examReviewModal) return;
+
+  // 1) 대상 submission 확인
+  let sub = pendingExamSubmissions.find(s => s.id === submissionId);
+  if (!sub) {
+    const { data, error } = await supabaseClient
+      .from("exam_submissions")
+      .select("*")
+      .eq("id", submissionId)
+      .single();
+    if (error || !data) {
+      alert("시험 제출 정보를 찾을 수 없습니다.");
+      return;
+    }
+    sub = data;
+  }
+  currentReviewSubmission = sub;
+
+  // 2) 모달 헤더 정보 표시
+  const createdStr = sub.created_at ? sub.created_at.replace("T", " ").slice(0, 16) : "";
+  modalReviewSubinfo.textContent = `(${sub.student_no}번 학생 / ${sub.semester}학기 ${sub.unit_no}단원 / ${createdStr})`;
+  modalConfirmedScore.textContent = `계산 중...`;
+
+  // 3) 공책 사진 불러오기 (Storage Signed URL 발급)
+  modalReviewPhoto.src = "";
+  modalReviewPhoto.classList.remove("is-zoomed");
+  if (sub.photo_path) {
+    try {
+      const { data: signedData, error: sErr } = await supabaseClient
+        .storage
+        .from("exam-photos")
+        .createSignedUrl(sub.photo_path, 3600);
+
+      if (sErr) {
+        console.error("사진 서명 URL 오류:", sErr);
+      } else if (signedData && signedData.signedUrl) {
+        modalReviewPhoto.src = signedData.signedUrl;
+      }
+    } catch (photoErr) {
+      console.error("사진 로드 예외:", photoErr);
+    }
+  }
+
+  // 모달창 띄우기
+  examReviewModal.classList.remove("hidden");
+  modalReviewLinesContainer.innerHTML = `<div style="text-align:center; padding:30px; color:#64748B;">문장 데이터를 불러오는 중...</div>`;
+
+  try {
+    // 4) 바른 정답 문장 목록 가져오기
+    const { data: sentences, error: sentErr } = await supabaseClient
+      .from("sentences")
+      .select("id, sentence_no, answer_text")
+      .eq("semester", sub.semester)
+      .eq("unit_no", sub.unit_no)
+      .order("sentence_no");
+
+    if (sentErr || !sentences) {
+      alert("정답 문장을 불러오지 못했습니다.");
+      return;
+    }
+
+    const sentenceMap = {};
+    sentences.forEach(s => {
+      sentenceMap[s.sentence_no] = s;
+    });
+
+    // 5) exam_lines 가져오기
+    const { data: lines, error: lineErr } = await supabaseClient
+      .from("exam_lines")
+      .select("*")
+      .eq("submission_id", submissionId)
+      .order("sentence_no");
+
+    if (lineErr || !lines) {
+      alert("학생이 쓴 문장 데이터를 불러오지 못했습니다.");
+      return;
+    }
+
+    // 6) 데이터 조합 및 상태 객체 구성
+    currentReviewLines = lines.map(line => {
+      const sentObj = sentenceMap[line.sentence_no] || {};
+      const answer = (sentObj.answer_text || "").trim();
+      const currentText = (line.final_text || line.ai_text || "").trim();
+      const isAttention = !!(line.ai_unsure || line.student_flag);
+
+      return {
+        id: line.id,
+        sentence_no: line.sentence_no,
+        sentence_id: line.sentence_id || sentObj.id,
+        answer_text: answer,
+        ai_text: line.ai_text || "",
+        current_text: currentText,
+        ai_unsure: !!line.ai_unsure,
+        student_flag: !!line.student_flag,
+        is_attention: isAttention
+      };
+    });
+
+    // 7) 주의 줄(ai_unsure 또는 student_flag)을 맨 위로 정렬
+    const sortedLines = [...currentReviewLines].sort((a, b) => {
+      if (a.is_attention && !b.is_attention) return -1;
+      if (!a.is_attention && b.is_attention) return 1;
+      return a.sentence_no - b.sentence_no;
+    });
+
+    // 8) 렌더링
+    renderReviewLines(sortedLines);
+    updateReviewAllEvals();
+    updateReviewTotalScore();
+
+  } catch (err) {
+    console.error("openExamReviewModal 예외:", err);
+    alert("검토 데이터를 준비하는 중 오류가 발생했습니다.");
+  }
+}
+
+// 검토 모달 닫기
+function closeExamReviewModal() {
+  if (examReviewModal) {
+    examReviewModal.classList.add("hidden");
+  }
+  currentReviewSubmission = null;
+  currentReviewLines = [];
+}
+
+// 문장 줄 카드 목록 렌더링
+function renderReviewLines(linesToRender) {
+  modalReviewLinesContainer.innerHTML = linesToRender.map(item => {
+    let flagBadges = "";
+    if (item.student_flag) {
+      flagBadges += `<span class="badge-review-flag" style="background:#FEE2E2; color:#DC2626;">🙋 학생이 오류 신고</span>`;
+    }
+    if (item.ai_unsure) {
+      flagBadges += `<span class="badge-review-flag" style="background:#FEF3C7; color:#92400E;">⚠️ AI 인식 불확실</span>`;
+    }
+
+    return `
+      <div class="review-line-card ${item.is_attention ? 'has-attention' : ''}" id="review-card-${item.sentence_no}">
+        <div class="review-line-header">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="review-line-no">${item.sentence_no}번 문장</span>
+            ${flagBadges}
+          </div>
+          <div id="review-eval-${item.sentence_no}" style="display:flex; align-items:center; gap:6px;">
+            <!-- 채점 평가 배지 -->
+          </div>
+        </div>
+
+        <div class="review-answer-row">
+          <span style="color:#64748B; font-size:14px; min-width:40px;">정답:</span>
+          <strong style="color:#1E293B;">${escapeHtml(item.answer_text)}</strong>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="color:#64748B; font-size:14px; min-width:40px;">입력:</span>
+          <input 
+            type="text" 
+            class="review-line-input" 
+            data-sno="${item.sentence_no}" 
+            value="${escapeHtml(item.current_text)}"
+            oninput="handleReviewLineChange(${item.sentence_no}, this.value)"
+            placeholder="공책에 쓴 문장을 입력하세요"
+          >
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+// 교사가 텍스트를 수정했을 때 실시간 재채점
+function handleReviewLineChange(sentenceNo, newText) {
+  const line = currentReviewLines.find(l => l.sentence_no === sentenceNo);
+  if (!line) return;
+
+  line.current_text = newText;
+  updateReviewLineEval(line);
+  updateReviewTotalScore();
+}
+
+// 단일 줄 채점 상태 렌더링
+function updateReviewLineEval(line) {
+  const evalEl = document.getElementById(`review-eval-${line.sentence_no}`);
+  const cardEl = document.getElementById(`review-card-${line.sentence_no}`);
+  if (!evalEl) return;
+
+  const answer = (line.answer_text || "").trim();
+  const written = (line.current_text || "").trim();
+
+  const isRight = (typeof window.isCorrect === "function")
+    ? window.isCorrect(answer, written)
+    : (answer === written);
+
+  if (isRight) {
+    evalEl.innerHTML = `<span class="eval-correct">⭕ 맞음</span>`;
+    if (cardEl) {
+      cardEl.classList.remove("has-wrong");
+    }
+  } else {
+    // 오답 유형 분석
+    const errors = (typeof window.classifySentence === "function")
+      ? window.classifySentence(answer, written)
+      : [];
+
+    let errorTagsHtml = "";
+    if (errors.length > 0) {
+      errorTagsHtml = errors.map(err => `
+        <span class="badge-error-tag">
+          [${escapeHtml(err.error_type)}] ${escapeHtml(err.written_word)}→${escapeHtml(err.correct_word)}
+        </span>
+      `).join("");
+    } else {
+      errorTagsHtml = `<span class="badge-error-tag">[오답]</span>`;
+    }
+
+    evalEl.innerHTML = `
+      <span class="eval-wrong">❌ 틀림</span>
+      <div style="display:inline-flex; flex-wrap:wrap; gap:4px;">${errorTagsHtml}</div>
+    `;
+    if (cardEl) {
+      cardEl.classList.add("has-wrong");
+    }
+  }
+}
+
+// 모든 줄 채점 평가 갱신
+function updateReviewAllEvals() {
+  currentReviewLines.forEach(line => {
+    updateReviewLineEval(line);
+  });
+}
+
+// 총점 계산 및 표시
+function updateReviewTotalScore() {
+  if (!modalConfirmedScore) return;
+
+  let correctCount = 0;
+  currentReviewLines.forEach(line => {
+    const answer = (line.answer_text || "").trim();
+    const written = (line.current_text || "").trim();
+    const isRight = (typeof window.isCorrect === "function")
+      ? window.isCorrect(answer, written)
+      : (answer === written);
+    if (isRight) correctCount++;
+  });
+
+  modalConfirmedScore.textContent = `${correctCount} / 10문제 맞음 (${correctCount * 10}점)`;
+}
+
+// [✅ 확인 완료 및 저장] 처리
+async function confirmExamReviewDone() {
+  if (!currentReviewSubmission || currentReviewLines.length === 0) return;
+
+  const ok = confirm("검토를 완료하고 학생 기록에 반영할까요?\n(틀린 문제는 우리 반 오답 분석 통계에 즉시 반영되고, 사진은 보관함에서 삭제됩니다.)");
+  if (!ok) return;
+
+  btnConfirmReviewDone.disabled = true;
+  btnConfirmReviewDone.textContent = "저장 중...";
+
+  try {
+    const sub = currentReviewSubmission;
+    const testDate = sub.created_at ? sub.created_at.slice(0, 10) : new Date().toISOString().slice(0, 10);
+    const photoPath = sub.photo_path;
+
+    let correctCount = 0;
+    const wrongLines = [];
+
+    // 1) 줄별 최종 채점 및 업데이트 준비
+    for (const line of currentReviewLines) {
+      const answer = (line.answer_text || "").trim();
+      const finalVal = (line.current_text || "").trim();
+      const isRight = (typeof window.isCorrect === "function")
+        ? window.isCorrect(answer, finalVal)
+        : (answer === finalVal);
+
+      if (isRight) {
+        correctCount++;
+      } else {
+        wrongLines.push({
+          sentence_id: line.sentence_id,
+          answer_text: answer,
+          final_text: finalVal
+        });
+      }
+
+      const teacherEdited = (finalVal !== (line.ai_text || "").trim());
+
+      // exam_lines 행 업데이트
+      const { error: lineUpErr } = await supabaseClient
+        .from("exam_lines")
+        .update({
+          final_text: finalVal,
+          teacher_edited: teacherEdited,
+          is_correct: isRight
+        })
+        .eq("id", line.id);
+
+      if (lineUpErr) {
+        console.error("exam_lines 업데이트 오류:", lineUpErr);
+      }
+    }
+
+    // 2) exam_submissions 상태 confirmed 로 업데이트 (photo_path 는 null 로 정리)
+    const { error: subUpErr } = await supabaseClient
+      .from("exam_submissions")
+      .update({
+        final_score: correctCount * 10,
+        status: "confirmed",
+        photo_path: null
+      })
+      .eq("id", sub.id);
+
+    if (subUpErr) {
+      console.error("exam_submissions 업데이트 오류:", subUpErr);
+    }
+
+    // 3) 틀린 줄만 submissions 및 errors 테이블에 저장 (교사 그래프에 즉시 반영)
+    for (const wLine of wrongLines) {
+      const { data: subData, error: subErr } = await supabaseClient
+        .from("submissions")
+        .insert([{
+          class_no: teacherClassNo,
+          student_no: sub.student_no,
+          test_date: testDate,
+          sentence_id: wLine.sentence_id,
+          written_text: wLine.final_text
+        }])
+        .select();
+
+      if (subErr) {
+        console.error("submissions 저장 오류:", subErr);
+        continue;
+      }
+
+      if (subData && subData.length > 0) {
+        const newSubmissionId = subData[0].id;
+        const classifiedErrors = (typeof window.classifySentence === "function")
+          ? window.classifySentence(wLine.answer_text, wLine.final_text)
+          : [];
+
+        if (classifiedErrors.length > 0) {
+          const errorsToInsert = classifiedErrors.map(err => ({
+            submission_id: newSubmissionId,
+            class_no: teacherClassNo,
+            student_no: sub.student_no,
+            test_date: testDate,
+            correct_word: err.correct_word,
+            written_word: err.written_word,
+            error_type: err.error_type,
+            auto_classified: true,
+            teacher_checked: true
+          }));
+
+          const { error: errInsertErr } = await supabaseClient
+            .from("errors")
+            .insert(errorsToInsert);
+
+          if (errInsertErr) {
+            console.error("errors 저장 오류:", errInsertErr);
+          }
+        } else {
+          // 자동 분류에서 오차가 포착되지 않은 경우 기타로 1건 저장
+          await supabaseClient
+            .from("errors")
+            .insert([{
+              submission_id: newSubmissionId,
+              class_no: teacherClassNo,
+              student_no: sub.student_no,
+              test_date: testDate,
+              correct_word: wLine.answer_text,
+              written_word: wLine.final_text,
+              error_type: "기타",
+              auto_classified: true,
+              teacher_checked: true
+            }]);
+        }
+      }
+    }
+
+    // 4) Storage exam-photos 보관함에서 사진 삭제
+    if (photoPath) {
+      try {
+        await supabaseClient.storage.from("exam-photos").remove([photoPath]);
+      } catch (delErr) {
+        console.warn("Storage 사진 삭제 예외:", delErr);
+      }
+    }
+
+    alert(`확인이 완료되었습니다! 🎉\n${sub.student_no}번 학생 점수: ${correctCount * 10}점\n(틀린 문제는 우리 반 오답 분석에 반영되었습니다.)`);
+
+    closeExamReviewModal();
+    // 대시보드 새로고침
+    await fetchClassData();
+
+  } catch (err) {
+    console.error("confirmExamReviewDone 예외:", err);
+    alert("저장 중 오류가 발생했습니다: " + err.message);
+  } finally {
+    btnConfirmReviewDone.disabled = false;
+    btnConfirmReviewDone.textContent = "✅ 확인 완료 및 저장";
+  }
+}
+
+// 8) 🤖 AI 글씨 읽기 정확도 통계 조회
+async function fetchAiAccuracyStats() {
+  if (!aiAccuracyPercent || !aiAccuracyDetails) return;
+
+  try {
+    // 우리 반의 확인 완료된 exam_submissions 목록 조회
+    const { data: confSubs, error: subErr } = await supabaseClient
+      .from("exam_submissions")
+      .select("id")
+      .eq("class_no", teacherClassNo)
+      .eq("status", "confirmed");
+
+    if (subErr || !confSubs || confSubs.length === 0) {
+      aiAccuracyPercent.textContent = "- %";
+      aiAccuracyDetails.textContent = "확인된 시험이 아직 없습니다";
+      return;
+    }
+
+    const subIds = confSubs.map(s => s.id);
+
+    // 해당 시험들의 exam_lines 조회
+    const { data: lines, error: lineErr } = await supabaseClient
+      .from("exam_lines")
+      .select("teacher_edited")
+      .in("submission_id", subIds);
+
+    if (lineErr || !lines || lines.length === 0) {
+      aiAccuracyPercent.textContent = "- %";
+      aiAccuracyDetails.textContent = "확인된 시험이 아직 없습니다";
+      return;
+    }
+
+    const totalLines = lines.length;
+    const correctLines = lines.filter(l => l.teacher_edited === false).length;
+    const rate = Math.round((correctLines / totalLines) * 100);
+
+    aiAccuracyPercent.textContent = `${rate}%`;
+    aiAccuracyDetails.textContent = `전체 ${totalLines}줄 중 ${correctLines}줄을 수정 없이 정확히 읽었어요.`;
+
+  } catch (err) {
+    console.error("fetchAiAccuracyStats 예외:", err);
+  }
+}
+
 // 전역 함수로 노출 (onclick 속성에서 접근 가능)
 window.updateErrorType = updateErrorType;
 window.confirmCurrentType = confirmCurrentType;
@@ -989,6 +1573,12 @@ window.addAiItem = addAiItem;
 window.toggleEditAiCard = toggleEditAiCard;
 window.submitEditedAiItem = submitEditedAiItem;
 window.discardAiCard = discardAiCard;
+
+// 8-3 검토 모달 관련 전역 노출
+window.openExamReviewModal = openExamReviewModal;
+window.closeExamReviewModal = closeExamReviewModal;
+window.handleReviewLineChange = handleReviewLineChange;
+window.confirmExamReviewDone = confirmExamReviewDone;
 
 function escapeForSpeech(text) {
   if (!text) return "";

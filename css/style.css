@@ -2031,5 +2031,78 @@ header.app-header .cheer-text {
   background-color: #E5E7EB;
 }
 
+/* =========================================
+   8-3 잠정 채점 및 [🙋 AI가 잘못 읽었어요] 스타일
+   ========================================= */
+.exam-ai-score-banner {
+  background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%);
+  border: 3px solid var(--dancheong-blue);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+  text-align: center;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-sm);
+}
+
+.exam-ai-score-title {
+  font-family: 'Jua', sans-serif;
+  font-size: clamp(24px, 4vw, 32px);
+  color: var(--dancheong-blue);
+  margin-bottom: 8px;
+}
+
+.exam-ai-score-sub {
+  font-size: 19px;
+  color: var(--text-sub);
+}
+
+.btn-ai-flag {
+  background-color: #FFFFFF;
+  border: 1.5px solid #D1D5DB;
+  color: #4B5563;
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-ai-flag:hover {
+  background-color: #FEF3C7;
+  border-color: #F59E0B;
+  color: #B45309;
+}
+
+.btn-ai-flag.active {
+  background-color: #FEF3C7;
+  border-color: #F59E0B;
+  color: #B45309;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+}
+
+.flag-active-badge {
+  background-color: #FDE68A;
+  color: #92400E;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.line-error-hint {
+  font-size: 15px;
+  color: var(--dancheong-red);
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+
 
 

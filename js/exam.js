@@ -726,37 +726,128 @@ const Exam = {
     }
   },
 
-  // 5) 결과 화면: 왼쪽에 사진, 오른쪽에 1~10번 "AI가 읽은 글자" 목록
+  // 5) 결과 화면: 자동 채점 잠정 점수, 줄별 [🙋 AI가 잘못 읽었어요], 최종 [제출하기]
   renderPhotoResultStep(imageDataUrl, readList) {
-    // 1~10번 목록 구성
+    // 1~10번 목록 구성 및 채점
     const itemsMap = new Map();
     readList.forEach(item => {
-      itemsMap.set(item.no, item);
+      itemsMap.set(item.no, {
+        no: item.no,
+        text: (item.text || "").trim(),
+        unsure: Boolean(item.unsure),
+        student_flag: false
+      });
     });
 
-    let listHtml = "";
-    for (let no = 1; no <= 10; no++) {
-      const item = itemsMap.get(no) || { no, text: "(글자를 찾지 못했어요)", unsure: true };
-      const isUnsure = item.unsure || item.text.includes("[?]");
-      const itemClass = isUnsure ? "photo-text-item unsure" : "photo-text-item";
+    let aiScore = 0;
+    const lineResults = [];
 
-      listHtml += `
-        <div class="${itemClass}">
-          <div class="photo-text-content">
-            <span class="photo-text-no">${no}.</span>
-            <span class="photo-text-body">${this.escapeHtml(item.text)}</span>
-          </div>
-          ${isUnsure ? `<span class="photo-unsure-badge">⚠️ 선생님이 확인할 거예요</span>` : ""}
-        </div>
-      `;
+    for (let no = 1; no <= 10; no++) {
+      const item = itemsMap.get(no) || { no, text: "(글자를 찾지 못했어요)", unsure: true, student_flag: false };
+      itemsMap.set(no, item);
+
+      // 해당 번호의 정답 문장 조회
+      const unitSentence = this.unitSentences.find(s => s.sentence_no === no);
+      const answerText = unitSentence ? unitSentence.answer_text.trim() : "";
+      const writtenText = item.text.trim();
+
+      // isCorrect 검사
+      let isLineCorrect = false;
+      let errorList = [];
+
+      if (typeof window.isCorrect === "function") {
+        isLineCorrect = window.isCorrect(answerText, writtenText);
+      } else if (typeof window.classifySentence === "function") {
+        errorList = window.classifySentence(answerText, writtenText);
+        isLineCorrect = errorList.length === 0;
+      } else {
+        isLineCorrect = (answerText === writtenText);
+      }
+
+      if (!isLineCorrect && typeof window.classifySentence === "function" && errorList.length === 0) {
+        errorList = window.classifySentence(answerText, writtenText);
+      }
+
+      if (isLineCorrect) {
+        aiScore++;
+      }
+
+      lineResults.push({
+        no,
+        item,
+        unitSentence,
+        answerText,
+        writtenText,
+        isLineCorrect,
+        errorList
+      });
     }
+
+    // 결과 렌더링 헬퍼
+    const renderListItems = () => {
+      return lineResults.map(({ no, item, isLineCorrect, errorList }) => {
+        const isUnsure = item.unsure || item.text.includes("[?]");
+        const isFlagged = item.student_flag;
+
+        let itemClass = "photo-text-item";
+        if (isFlagged || isUnsure) {
+          itemClass += " unsure";
+        }
+
+        // 틀린 낱말 및 유형 표시
+        let errorHintHtml = "";
+        if (!isLineCorrect && errorList && errorList.length > 0) {
+          const badges = errorList.map(err => {
+            const ww = this.escapeHtml(err.written_word || "");
+            const et = this.escapeHtml(err.error_type || "맞춤법");
+            return `<span style="background:#FEE2E2; color:#DC2626; padding:2px 8px; border-radius:4px; font-size:14px; font-weight:700;">${ww} ➔ [${et}]</span>`;
+          }).join(" ");
+          errorHintHtml = `<div class="line-error-hint">틀린 낱말: ${badges}</div>`;
+        }
+
+        return `
+          <div class="${itemClass}" id="exam-line-item-${no}">
+            <div style="flex:1;">
+              <div class="photo-text-content">
+                <span class="photo-text-no">${no}.</span>
+                <span class="photo-text-body">${this.escapeHtml(item.text)}</span>
+                ${isLineCorrect ? `<span style="color:#059669; font-weight:800; font-size:18px; margin-left:6px;">⭕ 맞음</span>` : `<span style="color:#DC2626; font-weight:800; font-size:18px; margin-left:6px;">❌ 틀림</span>`}
+              </div>
+              ${errorHintHtml}
+            </div>
+
+            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex-shrink:0;">
+              ${isUnsure ? `<span class="photo-unsure-badge">⚠️ 선생님이 확인할 거예요</span>` : ""}
+              <button 
+                class="btn-ai-flag ${isFlagged ? "active" : ""}" 
+                id="btn-flag-${no}" 
+                onclick="Exam.toggleStudentFlag(${no})"
+                title="AI가 공책과 다르게 읽었을 때 눌러 주세요"
+              >
+                ${isFlagged ? "🙋 확인 요청됨" : "🙋 AI가 잘못 읽었어요"}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    };
 
     this.overlayEl.innerHTML = `
       <div class="exam-container">
         <!-- 상단 헤더 바 -->
         <div class="exam-topbar">
-          <div class="exam-unit-title">📸 공책 사진 읽기 결과</div>
+          <div class="exam-unit-title">📸 공책 사진 읽기 및 잠정 채점 결과</div>
           <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 닫기</button>
+        </div>
+
+        <!-- 잠정 점수 안내 큰 상자 -->
+        <div class="exam-ai-score-banner">
+          <div class="exam-ai-score-title">
+            AI가 읽은 글자로는 10문제 중 <span style="color:var(--dancheong-red); font-size:1.3em;">${aiScore}</span>문제 맞았어요!
+          </div>
+          <p class="exam-ai-score-sub">
+            선생님이 확인하면 점수가 최종 확정돼요. AI가 글씨를 잘못 읽은 줄이 있다면 아래 버튼을 눌러 알려 주세요!
+          </p>
         </div>
 
         <!-- 좌우 2열 그리드 (왼쪽: 사진, 오른쪽: AI가 읽은 글자) -->
@@ -777,50 +868,203 @@ const Exam = {
               <span>🤖 AI가 읽은 글자</span>
               <span style="font-size:14px; color:var(--text-sub); font-family:'Noto Sans KR',sans-serif;">(1~10번)</span>
             </h3>
-            <div class="photo-text-list">
-              ${listHtml}
+            <div class="photo-text-list" id="photo-text-list-wrap">
+              ${renderListItems()}
             </div>
           </div>
         </div>
 
-        <!-- 하단 피드백 설문 카드 -->
-        <div class="photo-feedback-card">
-          <div id="photo-feedback-box">
-            <div class="photo-feedback-title">
-              AI가 읽은 글자가 내 공책과 같나요?
-            </div>
-            <div class="photo-feedback-buttons">
-              <button id="btn-feedback-agree" class="btn-photo-feedback btn-photo-agree">
-                👍 네, 같아요
-              </button>
-              <button id="btn-feedback-disagree" class="btn-photo-feedback btn-photo-disagree">
-                ✏️ 아니요, 다른 곳이 있어요
-              </button>
-            </div>
-          </div>
-          <div id="photo-feedback-done" class="hidden" style="margin-top:10px;">
-            <p style="font-family:'Jua',sans-serif; font-size:24px; color:var(--dancheong-green); margin-bottom:14px;">
-              소중한 의견 고마워요! 선생님께 잘 전달되었어요. 😊
-            </p>
-            <button class="btn-primary-large" style="background-color:var(--dancheong-blue); min-width:220px;" onclick="Exam.closeOverlay()">
-              🏠 학생 메뉴로 돌아가기
+        <!-- 하단 제출하기 영역 -->
+        <div style="background:#FFFFFF; border:3px solid var(--card-border); border-radius:var(--radius-lg); padding:24px; text-align:center; box-shadow:var(--shadow-sm); margin-bottom:20px;">
+          <p style="font-size:19px; color:var(--text-main); margin-bottom:16px;">
+            확인이 끝났으면 아래 <strong>[제출하기]</strong>를 눌러 공책 사진을 선생님께 보내 주세요.
+          </p>
+          <div style="display:flex; gap:14px; justify-content:center; flex-wrap:wrap;">
+            <button id="btn-submit-exam-photo" class="btn-primary-large" style="background-color:var(--dancheong-red); font-size:26px; padding:18px 48px; box-shadow:0 4px 14px rgba(197,60,50,0.35);">
+              <span>📤 선생님께 제출하기</span>
+              <span>▶</span>
+            </button>
+            <button class="btn-primary-card" style="font-size:20px; padding:16px 24px;" onclick="Exam.openPhotoCapture()">
+              <span>📷 사진 다시 찍기</span>
             </button>
           </div>
         </div>
       </div>
     `;
 
-    // 피드백 버튼 이벤트
-    const box = document.getElementById("photo-feedback-box");
-    const done = document.getElementById("photo-feedback-done");
+    // 인스턴스에 현재 상태 저장
+    this.currentPhotoDataUrl = imageDataUrl;
+    this.currentItemsMap = itemsMap;
+    this.currentAiScore = aiScore;
 
-    const onFeedbackClick = () => {
-      box.classList.add("hidden");
-      done.classList.remove("hidden");
-    };
+    // 제출하기 버튼 이벤트 바인딩
+    document.getElementById("btn-submit-exam-photo").addEventListener("click", () => {
+      this.submitExamPhoto();
+    });
+  },
 
-    document.getElementById("btn-feedback-agree").addEventListener("click", onFeedbackClick);
-    document.getElementById("btn-feedback-disagree").addEventListener("click", onFeedbackClick);
+  // 줄마다 [🙋 AI가 잘못 읽었어요] 토글 핸들러
+  toggleStudentFlag(no) {
+    if (!this.currentItemsMap) return;
+    const item = this.currentItemsMap.get(no);
+    if (!item) return;
+
+    item.student_flag = !item.student_flag;
+
+    const btn = document.getElementById(`btn-flag-${no}`);
+    const lineItem = document.getElementById(`exam-line-item-${no}`);
+
+    if (btn) {
+      if (item.student_flag) {
+        btn.classList.add("active");
+        btn.textContent = "🙋 확인 요청됨";
+      } else {
+        btn.classList.remove("active");
+        btn.textContent = "🙋 AI가 잘못 읽었어요";
+      }
+    }
+
+    if (lineItem) {
+      if (item.student_flag || item.unsure) {
+        lineItem.classList.add("unsure");
+      } else {
+        lineItem.classList.remove("unsure");
+      }
+    }
+  },
+
+  // [제출하기] 클릭 시 실행 (Storage 업로드 + exam_submissions + exam_lines)
+  async submitExamPhoto() {
+    const btnSubmit = document.getElementById("btn-submit-exam-photo");
+    if (btnSubmit) {
+      btnSubmit.disabled = true;
+      btnSubmit.innerHTML = `<span>⏳ 사진과 결과를 제출하고 있어요...</span>`;
+    }
+
+    const student = Session.getStudent();
+    if (!student || !student.classNo || !student.studentNo) {
+      alert("학생 로그인 정보가 없습니다. 다시 로그인해 주세요.");
+      if (btnSubmit) {
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = `<span>📤 선생님께 제출하기</span><span>▶</span>`;
+      }
+      return;
+    }
+
+    try {
+      // 1. 사진(DataURL)을 Blob으로 변환
+      const blob = await (await fetch(this.currentPhotoDataUrl)).blob();
+
+      // 파일 경로: "반/번호/시간.jpg"
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const timeStr = `${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      const photoPath = `${student.classNo}/${student.studentNo}/${timeStr}.jpg`;
+
+      // 2. exam-photos 보관함에 사진 업로드
+      const { error: uploadError } = await supabaseClient
+        .storage
+        .from("exam-photos")
+        .upload(photoPath, blob, { contentType: "image/jpeg", upsert: true });
+
+      if (uploadError) {
+        console.warn("Storage 사진 업로드 경고:", uploadError);
+        // 혹시 스토리지 권한이 없더라도 DB 저장은 계속 시도
+      }
+
+      // 3. exam_submissions 한 줄 추가 (status = 'pending')
+      const { data: subData, error: subError } = await supabaseClient
+        .from("exam_submissions")
+        .insert([{
+          class_no: student.classNo,
+          student_no: student.studentNo,
+          semester: this.selectedUnit.semester,
+          unit_no: this.selectedUnit.unit_no,
+          ai_score: this.currentAiScore,
+          photo_path: photoPath,
+          status: "pending"
+        }])
+        .select();
+
+      if (subError) {
+        console.error("exam_submissions 저장 실패:", subError);
+        alert("제출 정보를 저장하지 못했습니다: " + (subError.message || "권한 오류"));
+        if (btnSubmit) {
+          btnSubmit.disabled = false;
+          btnSubmit.innerHTML = `<span>📤 선생님께 제출하기</span><span>▶</span>`;
+        }
+        return;
+      }
+
+      const submissionId = subData?.[0]?.id;
+
+      // 4. exam_lines 10줄 추가
+      const linesToInsert = [];
+      for (let no = 1; no <= 10; no++) {
+        const item = this.currentItemsMap.get(no) || { no, text: "", unsure: false, student_flag: false };
+        const unitSentence = this.unitSentences.find(s => s.sentence_no === no);
+
+        linesToInsert.push({
+          submission_id: submissionId,
+          sentence_no: no,
+          sentence_id: unitSentence ? unitSentence.id : null,
+          ai_text: item.text,
+          ai_unsure: Boolean(item.unsure),
+          student_flag: Boolean(item.student_flag)
+        });
+      }
+
+      const { error: linesError } = await supabaseClient
+        .from("exam_lines")
+        .insert(linesToInsert);
+
+      if (linesError) {
+        console.warn("exam_lines 저장 경고:", linesError);
+      }
+
+      // 5. 완료 화면 렌더링
+      this.renderSubmittedCompleteStep();
+
+    } catch (err) {
+      console.error("시험 사진 제출 예외:", err);
+      alert("제출 중 오류가 발생했습니다: " + err.message);
+      if (btnSubmit) {
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = `<span>📤 선생님께 제출하기</span><span>▶</span>`;
+      }
+    }
+  },
+
+  // 6) 최종 제출 완료 화면 (sejong-clap.png + 안내)
+  renderSubmittedCompleteStep() {
+    this.overlayEl.innerHTML = `
+      <div class="exam-container">
+        <div class="exam-topbar">
+          <div class="exam-unit-title">🎉 받아쓰기 시험 제출 완료</div>
+          <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 닫기</button>
+        </div>
+
+        <div class="exam-finish-card">
+          <img 
+            src="images/sejong-clap.png" 
+            alt="세종대왕 박수" 
+            style="height: 220px; width: auto; object-fit: contain; margin-bottom: 14px;"
+          >
+          <h1 class="exam-finish-title" style="color:var(--dancheong-blue);">
+            제출했어요!<br>
+            선생님이 확인하면 결과가 기록돼요. 👏
+          </h1>
+          <p style="font-size: 21px; color: var(--text-sub); margin-bottom: 36px; line-height: 1.5;">
+            오늘도 열심히 공부했구나!<br>
+            선생님께서 공책 사진을 검토하신 뒤 최종 점수를 매겨 주실 거란다.
+          </p>
+
+          <button class="btn-primary-large" style="background-color:var(--dancheong-blue); min-width:240px; font-size:24px; padding:18px 36px;" onclick="Exam.closeOverlay()">
+            🏠 학생 메뉴로 돌아가기
+          </button>
+        </div>
+      </div>
+    `;
   },
 
   // 1번 문장부터 다시 시작
