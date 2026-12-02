@@ -14,13 +14,20 @@ const ERROR_HELP_TEXT = {
 };
 
 // 전역 상태 변수
-let currentStudent = null;       // { classNo, studentNo }
+let currentStudent = null;       // { classNo, studentNo, pin }
 let currentMode = null;          // { types: [...], label: "..." }
+let pendingMode = null;          // 답하는 방법 고르기 전 선택된 유형
+let currentAnswerMode = "typed"; // "typed" | "photo"
 let problems = [];               // 이번 판에 풀 5문제 목록
 let currentQIndex = 0;           // 현재 문제 인덱스 (0~4)
 let attempt = 1;                 // 현재 문제 시도 횟수 (1 또는 2)
 let correctCount = 0;            // 맞힌 문제 수
-let failedProblems = [];         // 이번 판에서 2번 다 틀린 문제 모음
+let failedProblems = [];         // 이번 판에서 틀린 문제 모음
+
+// 사진 모드 전용 상태 변수
+let photoLineResults = [];       // 사진 채점 1~5줄 결과
+let photoResultsSaved = false;   // practice_results 중복 저장 방지 플래그
+let currentPhotoDataUrl = null;  // 찍은 공책 사진 DataURL
 
 // DOM 요소 모음
 const spanClassNo = document.getElementById("span-class-no");
@@ -28,8 +35,16 @@ const spanStudentNo = document.getElementById("span-student-no");
 
 // 섹션
 const sectionStart = document.getElementById("section-start");
+const sectionAnswerMode = document.getElementById("section-answer-mode");
 const sectionPlay = document.getElementById("section-play");
+const sectionPhotoPlay = document.getElementById("section-photo-play");
 const sectionResult = document.getElementById("section-result");
+
+// 답하는 방법 선택 요소
+const answerModeBadge = document.getElementById("answer-mode-badge");
+const btnBackToTypes = document.getElementById("btn-back-to-types");
+const btnModeTyped = document.getElementById("btn-mode-typed");
+const btnModePhoto = document.getElementById("btn-mode-photo");
 
 // 추천 연습 카드 요소
 const recLoading = document.getElementById("rec-loading");
@@ -54,10 +69,15 @@ const btnNextQuestion = document.getElementById("btn-next-question");
 // 결과 화면 요소
 const resultSejongImg = document.getElementById("result-sejong-img");
 const resultSejongBubble = document.getElementById("result-sejong-bubble");
+const resultTotalNumber = document.getElementById("result-total-number");
 const resultScoreNumber = document.getElementById("result-score-number");
+const resultExcludedNote = document.getElementById("result-excluded-note");
+const resultPhotoLinesContainer = document.getElementById("result-photo-lines-container");
+const resultPhotoLinesList = document.getElementById("result-photo-lines-list");
 const resultFailedContainer = document.getElementById("result-failed-container");
 const resultFailedList = document.getElementById("result-failed-list");
 const btnRetryFailed = document.getElementById("btn-retry-failed");
+const btnRetryFailedText = document.getElementById("btn-retry-failed-text");
 const btnPlayAgain = document.getElementById("btn-play-again");
 
 
@@ -87,11 +107,11 @@ async function initPractice() {
   // 내가 자주 틀린 유형 분석 및 추천 카드 로드
   await loadRecommendation();
 
-  // URL에 ?type=맞춤법유형 이 있으면 바로 해당 유형 연습 시작
+  // URL에 ?type=맞춤법유형 이 있으면 해당 유형의 답하는 방법 선택 화면으로 이동
   const params = new URLSearchParams(window.location.search);
   const directType = params.get("type");
   if (directType && ERROR_HELP_TEXT[directType] && directType !== "기타") {
-    await startPractice({ types: [directType], label: directType });
+    selectPracticeMode({ types: [directType], label: directType });
   }
 }
 
@@ -149,7 +169,7 @@ async function loadRecommendation() {
 
     btnRecText.textContent = `⭐ 추천 연습 시작하기 (${top2.join(", ")})`;
     btnRecStart.onclick = () => {
-      startPractice({ types: top2, label: top2.join(", ") });
+      selectPracticeMode({ types: top2, label: top2.join(", ") });
     };
 
   } catch (err) {
@@ -168,20 +188,38 @@ function showFallbackRecommendation() {
   `;
   btnRecText.textContent = "⭐ 골고루 연습 시작하기";
   btnRecStart.onclick = () => {
-    startPractice({ types: null, label: "골고루 연습" });
+    selectPracticeMode({ types: null, label: "골고루 연습" });
   };
+}
+
+// 유형 선택 후 답하는 방법 고르기 화면 표시
+function selectPracticeMode(mode) {
+  Speak.stop();
+  pendingMode = mode;
+  if (answerModeBadge) {
+    answerModeBadge.textContent = mode.label || "맞춤법 연습";
+  }
+  sectionStart.classList.add("hidden");
+  sectionPlay.classList.add("hidden");
+  sectionPhotoPlay.classList.add("hidden");
+  sectionResult.classList.add("hidden");
+  sectionAnswerMode.classList.remove("hidden");
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 
 // ==========================================
 // 3. 연습 문제 가져오기 및 한 판 준비
 // ==========================================
-async function startPractice(mode) {
+async function startPractice(mode, answerMode = "typed") {
   currentMode = mode;
+  currentAnswerMode = answerMode;
   Speak.stop();
 
   // 로딩 표시
   btnRecStart.disabled = true;
+  if (btnModeTyped) btnModeTyped.disabled = true;
+  if (btnModePhoto) btnModePhoto.disabled = true;
   document.querySelectorAll(".practice-type-btn").forEach(b => b.disabled = true);
 
   try {
@@ -227,18 +265,31 @@ async function startPractice(mode) {
     currentQIndex = 0;
     correctCount = 0;
     failedProblems = [];
+    photoLineResults = [];
+    photoResultsSaved = false;
+    currentPhotoDataUrl = null;
 
     sectionStart.classList.add("hidden");
+    sectionAnswerMode.classList.add("hidden");
     sectionResult.classList.add("hidden");
-    sectionPlay.classList.remove("hidden");
 
-    renderQuestion();
+    if (currentAnswerMode === "photo") {
+      sectionPlay.classList.add("hidden");
+      sectionPhotoPlay.classList.remove("hidden");
+      renderPhotoPlayQuestion();
+    } else {
+      sectionPhotoPlay.classList.add("hidden");
+      sectionPlay.classList.remove("hidden");
+      renderQuestion();
+    }
 
   } catch (err) {
     console.error("연습 시작 중 오류:", err);
     alert("문제를 불러오는 중 통신 오류가 발생했습니다.");
   } finally {
     btnRecStart.disabled = false;
+    if (btnModeTyped) btnModeTyped.disabled = false;
+    if (btnModePhoto) btnModePhoto.disabled = false;
     document.querySelectorAll(".practice-type-btn").forEach(b => b.disabled = false);
   }
 }
@@ -363,6 +414,8 @@ async function handleSubmitAnswer() {
     class_no: currentStudent.classNo,
     student_no: currentStudent.studentNo,
     item_id: problem.id,
+    activity: "ai",
+    answer_mode: "typed",
     error_type: problem.errorType,
     prompt_text: correct,
     written_text: written,
@@ -507,6 +560,385 @@ function handleNextQuestion() {
 
 
 // ==========================================
+// 4-2. 📸 사진으로 답하기 진행 & /api/read 채점
+// ==========================================
+function renderPhotoPlayQuestion() {
+  Speak.stop();
+  const problem = problems[currentQIndex];
+  const qNo = currentQIndex + 1;
+  const total = problems.length;
+  const isFirst = currentQIndex === 0;
+  const isLast = currentQIndex === total - 1;
+
+  sectionPhotoPlay.innerHTML = `
+    <div class="practice-progress-bar">
+      <div class="practice-step-text">
+        문제 <span style="color:var(--dancheong-red); font-size:28px;">${qNo}</span> / <span>${total}</span>
+      </div>
+      <div class="practice-type-badge">${escapeHtml(problem.errorType)}</div>
+    </div>
+
+    <div class="practice-notice-banner" style="margin-bottom: 18px;">
+      📒 <strong>공책에 1. 2. … 번호를 쓰고 한 줄씩 써요!</strong> (글자는 화면에 보이지 않아요)
+    </div>
+
+    <div style="text-align: center; padding: 14px 0 22px;">
+      <div class="exam-big-number" style="margin-bottom: 14px;">
+        ${qNo}번 문제
+      </div>
+
+      <div class="practice-audio-area" style="margin-bottom: 16px;">
+        <div class="audio-btn-row">
+          <button id="btn-photo-audio-play" class="btn-audio-listen">
+            <span>🔊 들어 보기</span>
+          </button>
+          <button id="btn-photo-audio-slow" class="btn-audio-slow">
+            <span>🐢 천천히</span>
+          </button>
+        </div>
+        <p class="speech-hint-text">
+          소리가 안 나면 무음 모드를 끄고 볼륨을 올려 보세요.
+        </p>
+      </div>
+    </div>
+
+    <div class="exam-nav-row" style="margin: 0 auto;">
+      <button id="btn-photo-q-prev" class="btn-exam-prev" ${isFirst ? "disabled" : ""}>
+        <span>◀ 이전</span>
+      </button>
+      <button id="btn-photo-q-next" class="btn-exam-next">
+        <span>${isLast ? "📸 공책 사진 찍기 ▶" : "다음 ▶"}</span>
+      </button>
+    </div>
+  `;
+
+  document.getElementById("btn-photo-audio-play").addEventListener("click", () => {
+    Speak.speak(problem.promptText, { rate: 0.8 });
+  });
+
+  document.getElementById("btn-photo-audio-slow").addEventListener("click", () => {
+    Speak.speak(problem.promptText, { rate: 0.6 });
+  });
+
+  document.getElementById("btn-photo-q-prev").addEventListener("click", () => {
+    if (currentQIndex > 0) {
+      currentQIndex--;
+      renderPhotoPlayQuestion();
+    }
+  });
+
+  document.getElementById("btn-photo-q-next").addEventListener("click", () => {
+    Speak.stop();
+    if (isLast) {
+      renderPhotoCaptureStep();
+    } else {
+      currentQIndex++;
+      renderPhotoPlayQuestion();
+    }
+  });
+}
+
+// 5번까지 들은 뒤 사진 찍기 안내 화면
+function renderPhotoCaptureStep() {
+  Speak.stop();
+  sectionPhotoPlay.innerHTML = `
+    <div style="text-align:center; padding:14px 8px;">
+      <img 
+        src="images/sejong-clap.png" 
+        alt="세종대왕 박수" 
+        style="height:170px; width:auto; object-fit:contain; margin-bottom:10px;"
+        onerror="this.style.display='none';"
+      >
+      <h2 class="section-title" style="margin-bottom:8px;">
+        ${problems.length}번까지 다 썼나요? 📸
+      </h2>
+      <p style="font-size:20px; color:var(--text-sub); margin-bottom:24px; line-height:1.5;">
+        공책에 1. 2. … 번호가 잘 보이게 한 장으로 찍어 주세요.<br>
+        사진을 보내면 AI가 읽고 바로 채점해 줘요.
+      </p>
+
+      <div style="display:flex; flex-direction:column; gap:12px; max-width:420px; margin:0 auto;">
+        <button id="btn-open-photo-capture" class="btn-primary-large" style="background-color:#8B5CF6; font-size:24px; padding:18px 24px;">
+          <span>📷 공책 사진 찍기 / 고르기</span>
+        </button>
+        <button id="btn-back-to-last-q" class="btn-link" style="font-size:18px;">
+          ◀ ${problems.length}번 문제 다시 듣기
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById("btn-open-photo-capture").addEventListener("click", openPracticePhotoCapture);
+  document.getElementById("btn-back-to-last-q").addEventListener("click", () => {
+    currentQIndex = problems.length - 1;
+    renderPhotoPlayQuestion();
+  });
+}
+
+// 카메라/사진 선택 열기 & 긴 쪽 1600px JPEG 0.85 리사이즈
+function openPracticePhotoCapture() {
+  const fileInput = document.createElement("input");
+  fileInput.type = "file";
+  fileInput.accept = "image/*";
+  fileInput.capture = "environment";
+  fileInput.style.display = "none";
+  document.body.appendChild(fileInput);
+
+  fileInput.onchange = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    fileInput.remove();
+    if (!file) return;
+
+    try {
+      const resizedDataUrl = await resizePracticeImage(file, 1600, 0.85);
+      currentPhotoDataUrl = resizedDataUrl;
+      renderPracticePhotoPreview(resizedDataUrl);
+    } catch (err) {
+      console.error("사진 변환 오류:", err);
+      alert("사진을 불러오지 못했습니다. 다시 시도해 주세요.");
+    }
+  };
+
+  fileInput.click();
+}
+
+function resizePracticeImage(file, maxDimension = 1600, quality = 0.85) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        let width = img.width;
+        let height = img.height;
+
+        if (width > maxDimension || height > maxDimension) {
+          if (width > height) {
+            height = Math.round((height * maxDimension) / width);
+            width = maxDimension;
+          } else {
+            width = Math.round((width * maxDimension) / height);
+            height = maxDimension;
+          }
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, width, height);
+
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = reject;
+      img.src = event.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// 사진 미리보기 ([이 사진으로 보내기] [다시 찍기])
+function renderPracticePhotoPreview(imageDataUrl) {
+  sectionPhotoPlay.innerHTML = `
+    <div style="text-align:center;">
+      <h2 class="section-title" style="margin-bottom:8px;">공책 사진이 선명하게 잘 나왔나요?</h2>
+      <p style="font-size:18px; color:var(--text-sub); margin-bottom:18px;">
+        글씨가 또렷하고 번호(1. 2. …)가 잘 보이는지 확인해 주세요.
+      </p>
+
+      <div class="photo-preview-wrap">
+        <img src="${imageDataUrl}" class="photo-preview-img" alt="공책 사진 미리보기">
+      </div>
+
+      <div style="display:flex; gap:14px; justify-content:center; flex-wrap:wrap;">
+        <button id="btn-practice-photo-send" class="btn-primary-large" style="background-color:var(--dancheong-blue); font-size:23px; padding:16px 32px;">
+          <span>📤 이 사진으로 보내기</span>
+        </button>
+        <button id="btn-practice-photo-retake" class="btn-primary-card" style="font-size:21px; padding:16px 26px;">
+          <span>📷 다시 찍기</span>
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById("btn-practice-photo-send").addEventListener("click", () => {
+    sendPracticePhotoToAi(imageDataUrl);
+  });
+  document.getElementById("btn-practice-photo-retake").addEventListener("click", openPracticePhotoCapture);
+}
+
+// /api/read 호출 (기다림 문구 + 바쁨 재시도 화면 동일)
+async function sendPracticePhotoToAi(imageDataUrl) {
+  sectionPhotoPlay.innerHTML = `
+    <div style="text-align:center; padding:30px 10px;">
+      <img 
+        src="images/sejong-think.png" 
+        alt="세종대왕 생각" 
+        style="height: 200px; width: auto; object-fit: contain;"
+        onerror="this.style.display='none';"
+      >
+      <h2 class="photo-loading-text">
+        AI가 글씨를 읽고 있어요… (조금 오래 걸릴 수 있어요) ⏳
+      </h2>
+      <p style="font-size: 20px; color: var(--text-sub); margin-top: 10px;">
+        공책에 적힌 글자를 하나하나 꼼꼼하게 살펴보고 있어요.<br>
+        잠시만 기다려 주세요!
+      </p>
+    </div>
+  `;
+
+  if (!currentStudent || !currentStudent.pin) {
+    alert("학생 확인용 암호가 저장되지 않았습니다. 학생 화면에서 번호 바꾸기로 다시 들어가 주세요.");
+    window.location.href = "student.html";
+    return;
+  }
+
+  try {
+    const res = await fetch("/api/read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        class_no: currentStudent.classNo,
+        student_no: currentStudent.studentNo,
+        student_pin: currentStudent.pin,
+        image: imageDataUrl
+      })
+    });
+
+    if (!res.ok) {
+      let errBody = "";
+      try {
+        const errData = await res.json();
+        errBody = errData.error || JSON.stringify(errData);
+      } catch (e) {
+        errBody = await res.text();
+      }
+      console.error("Gemini 글씨 읽기 오류:", { status: res.status, error: errBody });
+      renderPracticePhotoRetry(imageDataUrl);
+      return;
+    }
+
+    const readList = await res.json();
+    if (!readList || readList.length === 0) {
+      console.error("글씨 인식 결과 없음 (빈 배열)");
+      renderPracticePhotoRetry(imageDataUrl);
+      return;
+    }
+
+    await finishPhotoPracticeRound(readList);
+
+  } catch (err) {
+    console.error("사진 전송 통신 오류:", err);
+    renderPracticePhotoRetry(imageDataUrl);
+  }
+}
+
+// AI 바쁨 / 오류 시 재시도 화면 (찍은 사진 유지)
+function renderPracticePhotoRetry(imageDataUrl) {
+  sectionPhotoPlay.innerHTML = `
+    <div style="text-align:center; padding:30px 12px;">
+      <img 
+        src="images/sejong-think.png" 
+        alt="세종대왕 생각" 
+        style="height: 190px; width: auto; object-fit: contain; margin-bottom: 14px;"
+        onerror="this.style.display='none';"
+      >
+      <h2 style="font-family:'Jua',sans-serif; font-size:26px; color:var(--dancheong-red); margin-bottom:12px; line-height:1.4;">
+        AI 선생님이 지금 바빠요.<br>1분 뒤에 [다시 보내기]를 눌러 주세요.
+      </h2>
+      <p style="font-size: 19px; color: var(--text-sub); margin-bottom: 26px;">
+        찍어둔 사진은 안전하게 보관되어 있으니 다시 찍지 않아도 돼요.
+      </p>
+
+      <div style="display:flex; gap:14px; justify-content:center; flex-wrap:wrap;">
+        <button id="btn-practice-photo-resend" class="btn-primary-large" style="background-color:var(--dancheong-blue); font-size:22px; padding:14px 32px;">
+          <span>🔁 다시 보내기</span>
+        </button>
+        <button id="btn-practice-photo-retry-retake" class="btn-primary-card" style="font-size:20px; padding:14px 24px;">
+          <span>📷 사진 다시 찍기</span>
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById("btn-practice-photo-resend").addEventListener("click", () => {
+    sendPracticePhotoToAi(imageDataUrl);
+  });
+  document.getElementById("btn-practice-photo-retry-retake").addEventListener("click", openPracticePhotoCapture);
+}
+
+// 사진 모드 채점 및 practice_results 저장
+async function finishPhotoPracticeRound(readList) {
+  const itemsMap = new Map();
+  readList.forEach(item => {
+    itemsMap.set(item.no, (item.text || "").trim());
+  });
+
+  photoLineResults = problems.map((problem, idx) => {
+    const no = idx + 1;
+    const correct = problem.promptText.trim();
+    const rawWritten = (itemsMap.get(no) || "").trim();
+    const hasWritten = rawWritten.length > 0 && rawWritten !== "(글자를 찾지 못했어요)";
+    const written = hasWritten ? rawWritten : "";
+
+    let errorList = [];
+    let isLineCorrect = false;
+
+    if (hasWritten) {
+      errorList = classifySentenceSafe(correct, written);
+      if (typeof window.isCorrect === "function") {
+        isLineCorrect = window.isCorrect(correct, written);
+      } else {
+        isLineCorrect = errorList.length > 0 ? false : (correct === written);
+      }
+    }
+
+    return {
+      no,
+      problem,
+      correct,
+      written,
+      isLineCorrect,
+      errorList,
+      aiMisread: false
+    };
+  });
+
+  if (!photoResultsSaved) {
+    const rows = photoLineResults.map(r => ({
+      class_no: currentStudent.classNo,
+      student_no: currentStudent.studentNo,
+      item_id: r.problem.id,
+      activity: "ai",
+      answer_mode: "photo",
+      error_type: r.problem.errorType,
+      prompt_text: r.correct,
+      written_text: r.written,
+      is_correct: Boolean(r.isLineCorrect),
+      attempt: 1
+    }));
+
+    try {
+      const { error } = await supabaseClient
+        .from("practice_results")
+        .insert(rows);
+
+      if (error) {
+        console.warn("practice_results 저장 실패:", error);
+      } else {
+        photoResultsSaved = true;
+      }
+    } catch (err) {
+      console.error("practice_results 통신 예외:", err);
+    }
+  }
+
+  showPhotoResultSection();
+}
+
+
+// ==========================================
 // 5. practice_results 테이블 저장
 // ==========================================
 async function recordPracticeResult(resultData) {
@@ -531,16 +963,23 @@ function showResultSection() {
   Speak.stop();
 
   sectionPlay.classList.add("hidden");
+  sectionPhotoPlay.classList.add("hidden");
   sectionResult.classList.remove("hidden");
 
+  if (resultPhotoLinesContainer) resultPhotoLinesContainer.classList.add("hidden");
+  if (resultExcludedNote) resultExcludedNote.classList.add("hidden");
+
   // 맞힌 개수 표시
+  const total = problems.length;
+  if (resultTotalNumber) resultTotalNumber.textContent = total;
   resultScoreNumber.textContent = correctCount;
 
   // 세종대왕 일러스트 및 격려 멘트
-  if (correctCount >= 4) {
+  const ratio = total > 0 ? (correctCount / total) : 0;
+  if (ratio >= 0.8) {
     resultSejongImg.src = "images/sejong-clap.png";
     resultSejongBubble.innerHTML = "참 잘했구나!<br>맞춤법 실력이 정말 훌륭하단다. 👏";
-  } else if (correctCount >= 2) {
+  } else if (ratio >= 0.4) {
     resultSejongImg.src = "images/sejong.png";
     resultSejongBubble.innerHTML = "조금만 더 해 보자꾸나!<br>차근차근 연습하면 다 맞힐 수 있단다. 😊";
   } else {
@@ -548,12 +987,16 @@ function showResultSection() {
     resultSejongBubble.innerHTML = "천천히 다시 들어 보자꾸나.<br>소리와 글자를 꼼꼼히 살펴보자. 🤔";
   }
 
+  if (btnRetryFailedText) {
+    btnRetryFailedText.textContent = "🔁 틀린 문제만 다시 연습하기";
+  }
+
   // 두 번 다 틀린 문제 복습 목록
   if (failedProblems.length > 0) {
     resultFailedContainer.classList.remove("hidden");
     btnRetryFailed.classList.remove("hidden");
 
-    resultFailedList.innerHTML = failedProblems.map((p, idx) => `
+    resultFailedList.innerHTML = failedProblems.map((p) => `
       <div class="practice-fail-item">
         <div>
           <span class="practice-type-badge" style="font-size:16px; padding:3px 10px; margin-right:8px;">${escapeHtml(p.errorType)}</span>
@@ -571,18 +1014,190 @@ function showResultSection() {
   }
 }
 
+// 사진 모드 전용 결과 화면 (지금의 한 판 끝 화면 + 줄마다 [🙋 AI가 잘못 읽었어요])
+function showPhotoResultSection() {
+  Speak.stop();
+
+  sectionPlay.classList.add("hidden");
+  sectionPhotoPlay.classList.add("hidden");
+  sectionResult.classList.remove("hidden");
+  resultFailedContainer.classList.add("hidden");
+  resultPhotoLinesContainer.classList.remove("hidden");
+
+  const activeLines = photoLineResults.filter(l => !l.aiMisread);
+  const totalScored = activeLines.length;
+  const correctScored = activeLines.filter(l => l.isLineCorrect).length;
+  const excludedCount = photoLineResults.length - totalScored;
+
+  if (resultTotalNumber) resultTotalNumber.textContent = totalScored;
+  resultScoreNumber.textContent = correctScored;
+
+  if (resultExcludedNote) {
+    if (excludedCount > 0) {
+      resultExcludedNote.textContent = `(AI가 잘못 읽은 ${excludedCount}문제는 점수에서 뺐어요)`;
+      resultExcludedNote.classList.remove("hidden");
+    } else {
+      resultExcludedNote.classList.add("hidden");
+    }
+  }
+
+  const ratio = totalScored > 0 ? (correctScored / totalScored) : 0;
+  if (ratio >= 0.8) {
+    resultSejongImg.src = "images/sejong-clap.png";
+    resultSejongBubble.innerHTML = "참 잘했구나!<br>맞춤법 실력이 정말 훌륭하단다. 👏";
+  } else if (ratio >= 0.4) {
+    resultSejongImg.src = "images/sejong.png";
+    resultSejongBubble.innerHTML = "조금만 더 해 보자꾸나!<br>차근차근 연습하면 다 맞힐 수 있단다. 😊";
+  } else {
+    resultSejongImg.src = "images/sejong-think.png";
+    resultSejongBubble.innerHTML = "천천히 다시 들어 보자꾸나.<br>소리와 글자를 꼼꼼히 살펴보자. 🤔";
+  }
+
+  // 줄마다 1~5번 결과 & [🙋 AI가 잘못 읽었어요]
+  resultPhotoLinesList.innerHTML = photoLineResults.map(r => {
+    let cardClass = "practice-result-line";
+    if (r.aiMisread) {
+      cardClass += " excluded";
+    } else if (r.isLineCorrect) {
+      cardClass += " correct";
+    } else {
+      cardClass += " wrong";
+    }
+
+    let statusHtml = "";
+    if (r.aiMisread) {
+      statusHtml = `<span class="practice-status-excluded">🙋 점수에서 뺐어요</span>`;
+    } else if (r.isLineCorrect) {
+      statusHtml = `<span class="practice-status-ok">⭕ 맞음</span>`;
+    } else {
+      statusHtml = `<span class="practice-status-no">❌ 틀림</span>`;
+    }
+
+    let bodyHtml = "";
+    if (r.aiMisread) {
+      bodyHtml = `
+        <div class="practice-line-row">
+          <span class="practice-line-label">바른 표기</span>
+          <span class="practice-line-sentence" style="color:var(--text-sub);">${escapeHtml(r.correct)}</span>
+        </div>
+        <div class="practice-line-row" style="margin-top:4px;">
+          <span class="practice-line-label">AI가 읽은 글자</span>
+          <span class="practice-line-sentence" style="color:var(--text-sub);">${escapeHtml(r.written || "(글자를 찾지 못했어요)")}</span>
+        </div>
+      `;
+    } else if (r.isLineCorrect) {
+      bodyHtml = `
+        <div class="practice-line-row">
+          <span class="practice-line-label answer">바른 표기</span>
+          <span class="practice-line-sentence" style="color:#166534;">${escapeHtml(r.correct)}</span>
+        </div>
+      `;
+    } else {
+      const errorTags = (r.errorList && r.errorList.length > 0)
+        ? r.errorList.map(err => `<span class="error-type-tag">${escapeHtml(err.error_type || r.problem.errorType)}</span>`).join(" ")
+        : `<span class="error-type-tag">${escapeHtml(r.problem.errorType)}</span>`;
+
+      bodyHtml = `
+        <div class="practice-line-row">
+          <span class="practice-line-label answer">바른 표기</span>
+          <span class="practice-line-sentence" style="color:#166534;">${escapeHtml(r.correct)}</span>
+        </div>
+        <div class="practice-line-row" style="margin-top:6px;">
+          <span class="practice-line-label mine">AI가 읽은 글자</span>
+          <span class="practice-line-sentence" style="color:#9A3412;">${escapeHtml(r.written || "(적지 않았어요)")}</span>
+        </div>
+        <div class="practice-line-tags">
+          ${errorTags}
+        </div>
+      `;
+    }
+
+    return `
+      <div class="${cardClass}">
+        <div class="practice-line-head">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span class="practice-line-no">${r.no}번</span>
+            <span class="practice-type-badge" style="font-size:15px; padding:2px 10px;">${escapeHtml(r.problem.errorType)}</span>
+            ${statusHtml}
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button class="btn-speak-one" style="width:38px; height:38px; font-size:17px; margin-left:0;" onclick="Speak.speak('${escapeForSpeech(r.correct)}', { rate: 0.8 });" title="다시 듣기">
+              🔊
+            </button>
+            <button class="btn-ai-flag ${r.aiMisread ? "active" : ""}" onclick="togglePhotoAiMisread(${r.no})">
+              ${r.aiMisread ? "↩️ 다시 점수에 넣기" : "🙋 AI가 잘못 읽었어요"}
+            </button>
+          </div>
+        </div>
+        ${bodyHtml}
+      </div>
+    `;
+  }).join("");
+
+  // 틀린 문제 목록 갱신 -> [틀린 문제만 타자로 다시] 버튼
+  failedProblems = activeLines.filter(l => !l.isLineCorrect).map(l => l.problem);
+  if (failedProblems.length > 0) {
+    btnRetryFailed.classList.remove("hidden");
+    if (btnRetryFailedText) {
+      btnRetryFailedText.textContent = `🔁 틀린 문제만 타자로 다시 (${failedProblems.length}문제)`;
+    }
+  } else {
+    btnRetryFailed.classList.add("hidden");
+  }
+}
+
+function togglePhotoAiMisread(lineNo) {
+  const line = photoLineResults.find(l => l.no === lineNo);
+  if (!line) return;
+  line.aiMisread = !line.aiMisread;
+  showPhotoResultSection();
+}
+window.togglePhotoAiMisread = togglePhotoAiMisread;
+
 
 // ==========================================
 // 7. 이벤트 바인딩
 // ==========================================
 function setupEvents() {
-  // 8개 유형 버튼 클릭
+  // 8개 유형 버튼 클릭 -> 답하는 방법 고르기 화면
   document.querySelectorAll(".practice-type-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       const type = btn.dataset.type;
-      startPractice({ types: [type], label: type });
+      selectPracticeMode({ types: [type], label: type });
     });
   });
+
+  // 유형 다시 고르기
+  if (btnBackToTypes) {
+    btnBackToTypes.addEventListener("click", () => {
+      Speak.stop();
+      sectionAnswerMode.classList.add("hidden");
+      sectionStart.classList.remove("hidden");
+    });
+  }
+
+  // [⌨️ 타자로 답하기]
+  if (btnModeTyped) {
+    btnModeTyped.addEventListener("click", () => {
+      if (pendingMode) {
+        startPractice(pendingMode, "typed");
+      }
+    });
+  }
+
+  // [📸 사진으로 답하기]
+  if (btnModePhoto) {
+    btnModePhoto.addEventListener("click", () => {
+      if (!currentStudent || !currentStudent.pin) {
+        alert("사진 읽기를 하려면 학생 암호 확인이 필요해요. 학생 화면에서 번호 바꾸기로 다시 들어가 주세요.");
+        window.location.href = "student.html";
+        return;
+      }
+      if (pendingMode) {
+        startPractice(pendingMode, "photo");
+      }
+    });
+  }
 
   // 큰 🔊 [들어 보기] 버튼
   btnAudioPlay.addEventListener("click", () => {
@@ -617,23 +1232,25 @@ function setupEvents() {
   // 한 판 더 버튼
   btnPlayAgain.addEventListener("click", () => {
     if (currentMode) {
-      startPractice(currentMode);
+      startPractice(currentMode, currentAnswerMode);
     } else {
       window.location.reload();
     }
   });
 
-  // 틀린 문제만 다시 연습
+  // 틀린 문제만 다시 연습 (사진 모드에서도 타자로 다시 풀기)
   btnRetryFailed.addEventListener("click", () => {
     if (failedProblems.length === 0) return;
 
-    // 틀린 문제들로 새 판 준비
+    // 틀린 문제들로 새 판 준비 (항상 타자 모드로 진행)
+    currentAnswerMode = "typed";
     problems = shuffleArray([...failedProblems]);
     currentQIndex = 0;
     correctCount = 0;
     failedProblems = [];
 
     sectionResult.classList.add("hidden");
+    sectionPhotoPlay.classList.add("hidden");
     sectionPlay.classList.remove("hidden");
 
     renderQuestion();
