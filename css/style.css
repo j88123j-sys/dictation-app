@@ -2778,3 +2778,422 @@ header.app-header .cheer-text {
   gap: 12px;
 }
 
+/* =========================================
+   학생 첫 화면 3단 메뉴 & UX 정리
+   ========================================= */
+button,
+.btn-link,
+.btn-nav-home,
+.btn-small-home,
+.choice-card,
+.unit-btn,
+.practice-type-btn {
+  min-height: 44px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.student-nav-bar {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.student-nav-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn-link-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 10px;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-sub);
+  background: transparent;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.btn-link-logout:hover {
+  color: var(--dancheong-red);
+}
+
+.student-menu-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* 1. 맨 위 가장 큰 초록 테두리 카드 */
+.hero-exam-box {
+  width: 100%;
+  min-height: 100px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F0FDF4 100%);
+  border: 3px solid #166534;
+  border-radius: var(--radius-lg);
+  padding: 16px 18px 10px;
+  box-shadow: 0 6px 16px rgba(22, 101, 52, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.hero-exam-btn {
+  width: 100%;
+  min-height: 76px;
+  background: transparent;
+  border: none;
+  padding: 6px 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  transition: transform 0.15s;
+}
+
+.hero-exam-btn:hover {
+  transform: translateY(-2px);
+}
+
+.hero-exam-title {
+  font-family: 'Jua', sans-serif;
+  font-size: 22px;
+  color: #14532D;
+  line-height: 1.3;
+  margin-bottom: 4px;
+  word-break: keep-all;
+}
+
+.hero-exam-desc {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  color: #166534;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.hero-exam-arrow {
+  font-family: 'Jua', sans-serif;
+  font-size: 24px;
+  color: #166534;
+  flex-shrink: 0;
+}
+
+.hero-typed-wrap {
+  border-top: 1px dashed #BBF7D0;
+  padding-top: 6px;
+  text-align: center;
+}
+
+.hero-photo-note {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  color: #166534;
+  margin: 0;
+  padding: 4px 6px;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.hero-typed-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  background: transparent;
+  border: none;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1E40AF;
+  text-decoration: underline;
+  cursor: pointer;
+  word-break: keep-all;
+}
+
+.hero-typed-link:hover {
+  color: var(--dancheong-blue-hover);
+}
+
+/* 2. 가운데 연한 보라 상자 (혼자 연습하기 2x2) */
+.practice-hub-box {
+  width: 100%;
+  background-color: #F5F3FF;
+  border: 2px solid #DDD6FE;
+  border-radius: var(--radius-lg);
+  padding: 18px 16px;
+}
+
+.practice-hub-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.practice-hub-title {
+  font-family: 'Jua', sans-serif;
+  font-size: 21px;
+  color: #4C1D95;
+  margin: 0;
+}
+
+.practice-no-score-tag {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: #6D28D9;
+  background-color: #EDE9FE;
+  border: 1px solid #C4B5FD;
+  padding: 4px 10px;
+  border-radius: 16px;
+}
+
+.practice-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.practice-menu-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 14px;
+  background-color: #FFFFFF;
+  border: 2px solid #DDD6FE;
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s;
+  box-shadow: 0 2px 6px rgba(109, 40, 217, 0.08);
+}
+
+.practice-menu-card:hover {
+  border-color: #7C3AED;
+  background-color: #FAF5FF;
+  transform: translateY(-2px);
+}
+
+.practice-menu-card.is-soon {
+  background-color: #FAF8FF;
+  border-style: dashed;
+  border-color: #C4B5FD;
+}
+
+.practice-menu-card-title {
+  font-family: 'Jua', sans-serif;
+  font-size: 18px;
+  color: var(--text-main);
+  line-height: 1.3;
+  margin-bottom: 4px;
+  word-break: keep-all;
+}
+
+.practice-menu-card-desc {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-sub);
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+/* 3. 아래 테두리만 있는 작은 버튼 (내 성적 보기) */
+.btn-scores-outline {
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 18px;
+  background-color: #FFFFFF;
+  border: 2px solid var(--dancheong-blue);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  transition: all 0.15s;
+}
+
+.btn-scores-outline:hover {
+  background-color: var(--dancheong-blue-soft);
+}
+
+.btn-scores-outline-title {
+  font-family: 'Jua', sans-serif;
+  font-size: 19px;
+  color: var(--dancheong-blue);
+  line-height: 1.3;
+}
+
+.btn-scores-outline-desc {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-sub);
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+/* 혼자 연습하기 상단 공통 안내 */
+.practice-top-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background-color: #F5F3FF;
+  border: 1.5px solid #C4B5FD;
+  color: #5B21B6;
+  border-radius: var(--radius-md);
+  padding: 8px 14px;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 16px;
+  text-align: center;
+  word-break: keep-all;
+}
+
+/* 버튼 아래 짧은 설명 보조 텍스트 */
+.btn-sub-desc {
+  display: block;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  opacity: 0.92;
+  margin-top: 4px;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+/* AI 읽기 움직이는 로딩 표시 */
+.ai-loading-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 18px auto 8px;
+}
+
+.ai-loading-spinner {
+  width: 34px;
+  height: 34px;
+  border: 4px solid #DBEAFE;
+  border-top-color: var(--dancheong-blue);
+  border-radius: 50%;
+  animation: ai-spin 0.9s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes ai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ai-loading-dots {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.ai-loading-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--dancheong-blue);
+  animation: ai-bounce 1.1s infinite ease-in-out;
+}
+
+.ai-loading-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.ai-loading-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes ai-bounce {
+  0%, 80%, 100% {
+    transform: scale(0.6);
+    opacity: 0.4;
+  }
+  40% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+
+/* 모바일 화면 안전 여백 및 줄바꿈 */
+@media (max-width: 520px) {
+  .container {
+    padding: 16px 12px 36px;
+  }
+
+  .card {
+    padding: 20px 14px;
+  }
+
+  .practice-menu-grid {
+    gap: 10px;
+  }
+
+  .practice-menu-card {
+    padding: 12px 10px;
+  }
+
+  .practice-menu-card-title {
+    font-size: 17px;
+  }
+
+  .practice-menu-card-desc {
+    font-size: 13px;
+  }
+
+  .hero-exam-btn {
+    padding: 4px 0;
+  }
+
+  .exam-audio-row {
+    gap: 10px;
+  }
+
+  .btn-exam-speak,
+  .btn-exam-repeat,
+  .btn-exam-slow {
+    width: 100%;
+    justify-content: center;
+    padding: 14px 16px;
+  }
+
+  .exam-nav-row {
+    gap: 10px;
+  }
+
+  .btn-exam-prev,
+  .btn-exam-next {
+    padding: 14px 12px;
+    font-size: 20px;
+  }
+}
+

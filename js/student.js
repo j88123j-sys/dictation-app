@@ -12,6 +12,7 @@ let selectedUnit = null;         // 선택된 단원
 let currentUnitSentences = [];   // 현재 단원의 10개 문장
 let selectedSentenceNos = new Set(); // 고른 틀린 문장 번호들
 let submittedUnitMap = new Map(); // 이미 제출한 단원 맵 (pending/confirmed)
+let preferredSubmitMode = "choose"; // "photo" | "typed" | "choose"
 let myExamSubmissions = [];      // 내 성적 시험 목록
 let myExamLinesByExamId = new Map(); // 내 성적 시험별 줄 데이터
 let studentScoreChartInstance = null; // 내 성적 꺾은선 그래프 인스턴스
@@ -67,6 +68,9 @@ const keypadCancel = document.getElementById("keypad-cancel");
 // 학생 메뉴
 const studentMenuSection = document.getElementById("student-menu-section");
 const btnMenuWrite = document.getElementById("btn-menu-write");
+const btnMenuTypedLink = document.getElementById("btn-menu-typed-link");
+const btnMenuGame = document.getElementById("btn-menu-game");
+const gameSoonMsg = document.getElementById("game-soon-msg");
 const btnMenuPracticeHub = document.getElementById("btn-menu-practice-hub");
 const btnMenuScores = document.getElementById("btn-menu-scores");
 
@@ -413,8 +417,15 @@ function formatMonthDay(isoStr) {
   return `${d.getMonth() + 1}월 ${d.getDate()}일`;
 }
 
-async function startUnitSelection() {
-  setSejong("sejong-smile.png", "어떤 단원을 공부했는지 골라 보렴.", "오늘 시험 본 단원을 골라요");
+async function startUnitSelection(mode = preferredSubmitMode) {
+  preferredSubmitMode = mode || "choose";
+  if (preferredSubmitMode === "typed") {
+    setSejong("sejong-smile.png", "글자로 입력할 단원을 골라 보렴.", "글자로 낼 받아쓰기 단원을 골라요");
+  } else if (preferredSubmitMode === "photo") {
+    setSejong("sejong-smile.png", "공책 사진을 낼 단원을 골라 보렴.", "사진으로 낼 받아쓰기 단원을 골라요");
+  } else {
+    setSejong("sejong-smile.png", "어떤 단원을 공부했는지 골라 보렴.", "오늘 시험 본 단원을 골라요");
+  }
   showView("unit-select-section");
 
   if (allSentences.length === 0) {
@@ -469,11 +480,22 @@ function renderUnitButtons() {
         <span style="opacity: 0.8;">▶</span>
       `;
       btn.addEventListener("click", () => {
-        openSubmitMethodSelect({
+        const unitObj = {
           semester: currentSemester,
           unit_no: unitNo,
           unit_title: unitTitle
-        });
+        };
+        if (preferredSubmitMode === "photo") {
+          selectedUnit = unitObj;
+          currentUnitSentences = allSentences.filter(
+            s => s.semester === unitObj.semester && s.unit_no === unitObj.unit_no
+          ).sort((a, b) => a.sentence_no - b.sentence_no);
+          openPhotoModeSelect();
+        } else if (preferredSubmitMode === "typed") {
+          onSelectUnit(unitObj);
+        } else {
+          openSubmitMethodSelect(unitObj);
+        }
       });
     }
     unitList.appendChild(btn);
@@ -1409,10 +1431,25 @@ function setupEventListeners() {
   // 상단 학생 메뉴 버튼
   btnToMenu.addEventListener("click", openStudentMenu);
 
-  // 학생 메뉴 1: 받아쓰기 성적 기록하기
-  btnMenuWrite.addEventListener("click", startUnitSelection);
+  // 학생 메뉴 1: 📸 교실 시험 공책 내기 (사진 제출 흐름)
+  btnMenuWrite.addEventListener("click", () => startUnitSelection("photo"));
 
-  // 학생 메뉴 2: 혼자 연습하기
+  // 학생 메뉴 1-보조: 사진이 안 되면 글자로 입력하기 (기존 타자 제출 흐름)
+  if (btnMenuTypedLink) {
+    btnMenuTypedLink.addEventListener("click", () => startUnitSelection("typed"));
+  }
+
+  // 학생 메뉴 2-게임: 곧 열려요 안내
+  if (btnMenuGame) {
+    btnMenuGame.addEventListener("click", () => {
+      if (gameSoonMsg) {
+        gameSoonMsg.classList.remove("hidden");
+      }
+      alert("🎮 곧 열려요! 재미있는 맞춤법 게임을 준비하고 있어요.");
+    });
+  }
+
+  // 학생 메뉴 2: 혼자 연습하기 (기존 허브 호환 유지)
   if (btnMenuPracticeHub) {
     btnMenuPracticeHub.addEventListener("click", openPracticeHub);
   }
@@ -1436,7 +1473,7 @@ function setupEventListeners() {
 
   // 제출 방법 선택 (사진 / 타자)
   if (backToUnitsFromMethod) {
-    backToUnitsFromMethod.addEventListener("click", startUnitSelection);
+    backToUnitsFromMethod.addEventListener("click", () => startUnitSelection(preferredSubmitMode));
   }
   if (btnChoosePhoto) {
     btnChoosePhoto.addEventListener("click", openPhotoModeSelect);
@@ -1452,7 +1489,9 @@ function setupEventListeners() {
   // 사진 제출 방식 선택 (선생님 불러줌 / 앱이 불러줌)
   if (backToMethodFromPhoto) {
     backToMethodFromPhoto.addEventListener("click", () => {
-      if (selectedUnit) {
+      if (preferredSubmitMode === "photo") {
+        startUnitSelection("photo");
+      } else if (selectedUnit) {
         openSubmitMethodSelect(selectedUnit);
       }
     });

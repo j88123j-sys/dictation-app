@@ -2,6 +2,7 @@
 
 let allSentences = [];
 let currentSemester = "1학기";
+let entryMode = "";                 // "" | "practice" | "study" (URL ?mode=...)
 let selectedUnit = null;            // { semester, unit_no, unit_title, sentences }
 let frequentWrongWords = new Set(); // 우리 반이 자주 틀린 낱말 모음
 let currentPlayingUnitNo = null;    // 현재 전체 듣기 중인 단원 번호
@@ -22,6 +23,10 @@ const unitContainer = document.getElementById("study-unit-container");
 async function initStudy() {
   if (window.Speak && Speak.initNotice) {
     Speak.initNotice(".container");
+  }
+  const modeParam = new URLSearchParams(window.location.search).get("mode");
+  if (modeParam === "practice" || modeParam === "study") {
+    entryMode = modeParam;
   }
   setupTabs();
   await loadFrequentWrongWords();
@@ -154,7 +159,19 @@ function renderUnitSelectList() {
     `;
     btn.addEventListener("click", () => {
       selectedUnit = unit;
-      renderUnitModeChoice();
+      if (entryMode === "study") {
+        renderSingleUnitStudyCard();
+      } else if (entryMode === "practice") {
+        const student = Session.getStudent();
+        if (!student || !student.classNo || !student.studentNo) {
+          alert("학생 번호로 먼저 들어가 주세요! 학생 화면으로 이동할게요.");
+          window.location.href = "student.html";
+          return;
+        }
+        renderAnswerModeChoice();
+      } else {
+        renderUnitModeChoice();
+      }
     });
     listEl.appendChild(btn);
   });

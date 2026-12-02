@@ -573,7 +573,7 @@ function renderPhotoPlayQuestion() {
   sectionPhotoPlay.innerHTML = `
     <div class="practice-progress-bar">
       <div class="practice-step-text">
-        문제 <span style="color:var(--dancheong-red); font-size:28px;">${qNo}</span> / <span>${total}</span>
+        문제 <span style="color:var(--dancheong-red); font-size:28px;">${qNo}</span>/<span>${total}</span>
       </div>
       <div class="practice-type-badge">${escapeHtml(problem.errorType)}</div>
     </div>
@@ -762,13 +762,19 @@ function renderPracticePhotoPreview(imageDataUrl) {
     </div>
   `;
 
-  document.getElementById("btn-practice-photo-send").addEventListener("click", () => {
+  const btnSend = document.getElementById("btn-practice-photo-send");
+  const btnRetake = document.getElementById("btn-practice-photo-retake");
+
+  btnSend.addEventListener("click", () => {
+    btnSend.disabled = true;
+    btnRetake.disabled = true;
+    btnSend.innerHTML = `<span>⏳ 보내는 중...</span>`;
     sendPracticePhotoToAi(imageDataUrl);
   });
-  document.getElementById("btn-practice-photo-retake").addEventListener("click", openPracticePhotoCapture);
+  btnRetake.addEventListener("click", openPracticePhotoCapture);
 }
 
-// /api/read 호출 (기다림 문구 + 바쁨 재시도 화면 동일)
+// /api/read 호출 (기다림 문구 + 움직이는 표시 + 실패 시 버튼 복구)
 async function sendPracticePhotoToAi(imageDataUrl) {
   sectionPhotoPlay.innerHTML = `
     <div style="text-align:center; padding:30px 10px;">
@@ -778,8 +784,12 @@ async function sendPracticePhotoToAi(imageDataUrl) {
         style="height: 200px; width: auto; object-fit: contain;"
         onerror="this.style.display='none';"
       >
+      <div class="ai-loading-indicator">
+        <div class="ai-loading-spinner"></div>
+        <div class="ai-loading-dots"><span></span><span></span><span></span></div>
+      </div>
       <h2 class="photo-loading-text">
-        AI가 글씨를 읽고 있어요… (조금 오래 걸릴 수 있어요) ⏳
+        세종대왕이 글씨를 읽고 있어요… (10초쯤 걸려요)
       </h2>
       <p style="font-size: 20px; color: var(--text-sub); margin-top: 10px;">
         공책에 적힌 글자를 하나하나 꼼꼼하게 살펴보고 있어요.<br>
@@ -790,7 +800,7 @@ async function sendPracticePhotoToAi(imageDataUrl) {
 
   if (!currentStudent || !currentStudent.pin) {
     alert("학생 확인용 암호가 저장되지 않았습니다. 학생 화면에서 번호 바꾸기로 다시 들어가 주세요.");
-    window.location.href = "student.html";
+    renderPracticePhotoPreview(imageDataUrl);
     return;
   }
 
@@ -834,7 +844,7 @@ async function sendPracticePhotoToAi(imageDataUrl) {
   }
 }
 
-// AI 바쁨 / 오류 시 재시도 화면 (찍은 사진 유지)
+// AI 바쁨 / 오류 시 재시도 화면 (찍은 사진 유지, 버튼 다시 활성화)
 function renderPracticePhotoRetry(imageDataUrl) {
   sectionPhotoPlay.innerHTML = `
     <div style="text-align:center; padding:30px 12px;">
@@ -862,10 +872,15 @@ function renderPracticePhotoRetry(imageDataUrl) {
     </div>
   `;
 
-  document.getElementById("btn-practice-photo-resend").addEventListener("click", () => {
+  const btnResend = document.getElementById("btn-practice-photo-resend");
+  const btnRetryRetake = document.getElementById("btn-practice-photo-retry-retake");
+  btnResend.addEventListener("click", () => {
+    btnResend.disabled = true;
+    btnRetryRetake.disabled = true;
+    btnResend.innerHTML = `<span>⏳ 다시 보내는 중...</span>`;
     sendPracticePhotoToAi(imageDataUrl);
   });
-  document.getElementById("btn-practice-photo-retry-retake").addEventListener("click", openPracticePhotoCapture);
+  btnRetryRetake.addEventListener("click", openPracticePhotoCapture);
 }
 
 // 사진 모드 채점 및 practice_results 저장
@@ -974,17 +989,13 @@ function showResultSection() {
   if (resultTotalNumber) resultTotalNumber.textContent = total;
   resultScoreNumber.textContent = correctCount;
 
-  // 세종대왕 일러스트 및 격려 멘트
+  // 다 끝나면 sejong-clap.png와 칭찬 한 줄 표시
+  resultSejongImg.src = "images/sejong-clap.png";
   const ratio = total > 0 ? (correctCount / total) : 0;
   if (ratio >= 0.8) {
-    resultSejongImg.src = "images/sejong-clap.png";
-    resultSejongBubble.innerHTML = "참 잘했구나!<br>맞춤법 실력이 정말 훌륭하단다. 👏";
-  } else if (ratio >= 0.4) {
-    resultSejongImg.src = "images/sejong.png";
-    resultSejongBubble.innerHTML = "조금만 더 해 보자꾸나!<br>차근차근 연습하면 다 맞힐 수 있단다. 😊";
+    resultSejongBubble.innerHTML = "참 잘했구나! 맞춤법 실력이 정말 훌륭하단다. 👏";
   } else {
-    resultSejongImg.src = "images/sejong-think.png";
-    resultSejongBubble.innerHTML = "천천히 다시 들어 보자꾸나.<br>소리와 글자를 꼼꼼히 살펴보자. 🤔";
+    resultSejongBubble.innerHTML = "끝까지 다 풀었구나! 스스로 공부한 네가 참 대견해. 👏";
   }
 
   if (btnRetryFailedText) {
@@ -1041,16 +1052,13 @@ function showPhotoResultSection() {
     }
   }
 
+  // 다 끝나면 sejong-clap.png와 칭찬 한 줄 표시
+  resultSejongImg.src = "images/sejong-clap.png";
   const ratio = totalScored > 0 ? (correctScored / totalScored) : 0;
   if (ratio >= 0.8) {
-    resultSejongImg.src = "images/sejong-clap.png";
-    resultSejongBubble.innerHTML = "참 잘했구나!<br>맞춤법 실력이 정말 훌륭하단다. 👏";
-  } else if (ratio >= 0.4) {
-    resultSejongImg.src = "images/sejong.png";
-    resultSejongBubble.innerHTML = "조금만 더 해 보자꾸나!<br>차근차근 연습하면 다 맞힐 수 있단다. 😊";
+    resultSejongBubble.innerHTML = "참 잘했구나! 맞춤법 실력이 정말 훌륭하단다. 👏";
   } else {
-    resultSejongImg.src = "images/sejong-think.png";
-    resultSejongBubble.innerHTML = "천천히 다시 들어 보자꾸나.<br>소리와 글자를 꼼꼼히 살펴보자. 🤔";
+    resultSejongBubble.innerHTML = "끝까지 다 풀었구나! 스스로 공부한 네가 참 대견해. 👏";
   }
 
   // 줄마다 1~5번 결과 & [🙋 AI가 잘못 읽었어요]

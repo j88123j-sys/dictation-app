@@ -446,9 +446,17 @@ const Exam = {
         : "🎧 [시험처럼 연습 · 📸 사진]";
     }
 
-    const progressBadge = (isPractice && this.isRetryRound)
-      ? `<div style="font-family:'Jua',sans-serif; font-size:20px; color:var(--dancheong-blue); margin-bottom:6px;">틀린 문장 다시 풀기 (${this.currentIndex + 1} / ${this.unitSentences.length})</div>`
-      : "";
+    let progressBadge = "";
+    if (isPractice) {
+      const stepLabel = this.isRetryRound
+        ? `틀린 문장 다시 풀기 (${this.currentIndex + 1}/${this.unitSentences.length})`
+        : `진행 ${this.currentIndex + 1}/${this.unitSentences.length}`;
+      progressBadge = `
+        <div class="practice-top-pill" style="margin-bottom: 10px; padding: 6px 14px; font-size: 15px;">
+          💡 연습이라 성적에 들어가지 않아요 · <strong>${stepLabel}</strong>
+        </div>
+      `;
+    }
 
     const savedTyped = isTypedPractice ? (this.typedAnswers[sentenceNo] || "") : "";
     const typedInputHtml = isTypedPractice ? `
@@ -867,18 +875,24 @@ const Exam = {
       </div>
     `;
 
-    document.getElementById("btn-photo-send").addEventListener("click", () => {
+    const btnSend = document.getElementById("btn-photo-send");
+    const btnRetake = document.getElementById("btn-photo-retake");
+
+    btnSend.addEventListener("click", () => {
+      btnSend.disabled = true;
+      btnRetake.disabled = true;
+      btnSend.innerHTML = `<span>⏳ 보내는 중...</span>`;
       this.sendPhotoToAi(imageDataUrl);
     });
 
-    document.getElementById("btn-photo-retake").addEventListener("click", () => {
+    btnRetake.addEventListener("click", () => {
       this.openPhotoCapture();
     });
   },
 
-  // 4) "AI가 글씨를 읽고 있어요…" 기다림 화면 & 서버 전송
+  // 4) "세종대왕이 글씨를 읽고 있어요…" 기다림 화면 & 서버 전송
   async sendPhotoToAi(imageDataUrl) {
-    // 기다림 화면 표시
+    // 기다림 화면 표시 (움직이는 표시 포함)
     this.overlayEl.innerHTML = `
       <div class="exam-container">
         ${this.renderExamTopbar("🤖 AI가 글씨를 읽는 중...")}
@@ -889,8 +903,12 @@ const Exam = {
             alt="세종대왕 생각" 
             style="height: 220px; width: auto; object-fit: contain;"
           >
+          <div class="ai-loading-indicator">
+            <div class="ai-loading-spinner"></div>
+            <div class="ai-loading-dots"><span></span><span></span><span></span></div>
+          </div>
           <h2 class="photo-loading-text">
-            AI가 글씨를 읽고 있어요… (조금 오래 걸릴 수 있어요) ⏳
+            세종대왕이 글씨를 읽고 있어요… (10초쯤 걸려요)
           </h2>
           <p style="font-size: 21px; color: var(--text-sub); margin-top: 10px;">
             공책에 적힌 글자를 하나하나 꼼꼼하게 살펴보고 있어요.<br>
@@ -910,7 +928,7 @@ const Exam = {
 
     if (!student.pin) {
       alert("학생 확인용 암호가 저장되지 않았습니다. 번호 바꾸기로 다시 로그인해 주세요.");
-      this.closeOverlay();
+      this.renderPhotoPreviewStep(imageDataUrl);
       return;
     }
 
@@ -936,7 +954,7 @@ const Exam = {
         }
         console.error("Gemini 글씨 읽기 오류:", { status: res.status, error: errBody });
 
-        // 오류 시 친절한 재시도 화면 제공 (찍은 사진 유지)
+        // 오류 시 친절한 재시도 화면 제공 (찍은 사진 유지, 버튼 다시 누를 수 있음)
         this.renderPhotoRetryStep(imageDataUrl);
         return;
       }
@@ -957,12 +975,12 @@ const Exam = {
 
     } catch (err) {
       console.error("사진 전송 통신 오류:", err);
-      // 네트워크 예외 등 오류 시 재시도 화면 제공
+      // 네트워크 예외 등 오류 시 재시도 화면 제공 (버튼 다시 활성화)
       this.renderPhotoRetryStep(imageDataUrl);
     }
   },
 
-  // 4-1) AI 바쁨 / 오류 시 재시도 화면 (사진 보존)
+  // 4-1) AI 바쁨 / 오류 시 재시도 화면 (사진 보존, 버튼 다시 활성화)
   renderPhotoRetryStep(imageDataUrl) {
     this.overlayEl.innerHTML = `
       <div class="exam-container">
@@ -985,7 +1003,7 @@ const Exam = {
             <button id="btn-photo-resend" class="btn-primary-large" style="background-color:var(--dancheong-blue); font-size:22px; padding:14px 32px;">
               <span>🔁 다시 보내기</span>
             </button>
-            <button class="btn-primary-card" style="font-size:20px; padding:14px 24px;" onclick="Exam.openPhotoCapture()">
+            <button id="btn-photo-retry-retake" class="btn-primary-card" style="font-size:20px; padding:14px 24px;" onclick="Exam.openPhotoCapture()">
               <span>📷 사진 다시 찍기</span>
             </button>
           </div>
@@ -993,7 +1011,12 @@ const Exam = {
       </div>
     `;
 
-    document.getElementById("btn-photo-resend").addEventListener("click", () => {
+    const btnResend = document.getElementById("btn-photo-resend");
+    const btnRetryRetake = document.getElementById("btn-photo-retry-retake");
+    btnResend.addEventListener("click", () => {
+      btnResend.disabled = true;
+      btnRetryRetake.disabled = true;
+      btnResend.innerHTML = `<span>⏳ 다시 보내는 중...</span>`;
       this.sendPhotoToAi(imageDataUrl);
     });
   },
@@ -1540,8 +1563,11 @@ const Exam = {
 
     const isPhoto = this.practiceAnswerMode === "photo";
     const isAllRight = totalScored > 0 && correctScored === totalScored;
-    const sejongSrc = isAllRight ? "images/sejong-clap.png" : "images/sejong-think.png";
-    const sejongAlt = isAllRight ? "참 잘했구나" : "같이 살펴보자꾸나";
+    const sejongSrc = "images/sejong-clap.png";
+    const sejongAlt = "세종대왕 칭찬";
+    const praiseLine = isAllRight
+      ? "참 잘했구나! 모두 맞힌 네가 정말 자랑스러워. 👏"
+      : "끝까지 다 풀었구나! 스스로 공부한 네가 참 대견해. 👏";
 
     const linesHtml = this.practiceLineResults.map(r => {
       let cardClass = "practice-result-line";
@@ -1641,6 +1667,10 @@ const Exam = {
       <div class="exam-container">
         ${this.renderExamTopbar(`🎧 ${this.selectedUnit.semester} ${this.selectedUnit.unit_no}단원 연습 결과`)}
 
+        <div class="practice-top-pill" style="margin-bottom: 14px;">
+          💡 연습이라 성적에 들어가지 않아요
+        </div>
+
         <div class="card" style="margin-bottom: 24px;">
           <div style="text-align: center; padding-bottom: 18px; border-bottom: 2px dashed var(--card-border); margin-bottom: 20px;">
             <img
@@ -1649,6 +1679,9 @@ const Exam = {
               style="height: 150px; width: auto; object-fit: contain; margin-bottom: 10px;"
               onerror="this.style.display='none';"
             >
+            <p style="font-family:'Jua',sans-serif; font-size:22px; color:var(--dancheong-green); margin-bottom:8px;">
+              ${praiseLine}
+            </p>
             <div class="practice-score-headline" id="practice-score-headline">
               ${totalScored}문제 중 <span style="color:var(--dancheong-red);">${correctScored}</span>문제!
             </div>
