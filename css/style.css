@@ -2633,3 +2633,148 @@ header.app-header .cheer-text {
   margin-bottom: 20px;
 }
 
+/* =========================================
+   🎧 시험처럼 연습하기 (타자 입력 & 바로 채점 결과)
+   ========================================= */
+.exam-typed-wrap {
+  width: 100%;
+  max-width: 600px;
+  margin-bottom: 26px;
+}
+
+.exam-typed-input {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 26px;
+  text-align: center;
+  padding: 18px 20px;
+  border: 3px solid var(--dancheong-blue);
+  border-radius: var(--radius-md);
+  background-color: #FFFDF9;
+}
+
+.practice-score-headline {
+  font-family: 'Jua', sans-serif;
+  font-size: clamp(32px, 5vw, 46px);
+  color: var(--dancheong-blue);
+  line-height: 1.25;
+}
+
+.practice-ai-notice {
+  background-color: #FEF3C7;
+  border: 2px solid #F59E0B;
+  color: #92400E;
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+  font-size: 19px;
+  line-height: 1.5;
+  margin-bottom: 20px;
+}
+
+.practice-result-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 26px;
+}
+
+.practice-result-line {
+  background-color: #FFFFFF;
+  border: 2px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  text-align: left;
+}
+
+.practice-result-line.correct {
+  background-color: #F0FDF4;
+  border-color: #BBF7D0;
+}
+
+.practice-result-line.wrong {
+  background-color: #FFFDF9;
+  border-color: #FCA5A5;
+}
+
+.practice-result-line.excluded {
+  background-color: #FEF9C3;
+  border-color: #FACC15;
+  opacity: 0.9;
+}
+
+.practice-line-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.practice-line-no {
+  font-family: 'Jua', sans-serif;
+  font-size: 22px;
+  color: var(--dancheong-blue);
+}
+
+.practice-status-ok {
+  font-family: 'Jua', sans-serif;
+  font-size: 22px;
+  color: var(--dancheong-green);
+}
+
+.practice-status-no {
+  font-family: 'Jua', sans-serif;
+  font-size: 22px;
+  color: var(--dancheong-red);
+}
+
+.practice-status-excluded {
+  font-family: 'Jua', sans-serif;
+  font-size: 19px;
+  color: #92400E;
+}
+
+.practice-line-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.practice-line-label {
+  font-family: 'Jua', sans-serif;
+  font-size: 17px;
+  color: var(--text-sub);
+}
+
+.practice-line-label.answer {
+  color: #15803D;
+}
+
+.practice-line-label.mine {
+  color: #B91C1C;
+}
+
+.practice-line-sentence {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.practice-line-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #E5D9CB;
+}
+
+.practice-end-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+

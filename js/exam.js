@@ -1,17 +1,26 @@
 // js/exam.js - 받아쓰기 시험 모드 공통 모듈 (교사 화면 & 학생 화면 공용)
 
 const Exam = {
-  mode: "student",               // "teacher" | "student"
+  mode: "student",               // "teacher" | "student" | "practice"
   overlayEl: null,               // 시험 화면 오버레이 DOM
   allSentences: [],              // 전체 140개 문장 캐시
   currentSemester: "1학기",      // 1학기 / 2학기
   selectedUnit: null,            // { semester, unit_no, unit_title }
-  unitSentences: [],             // 현재 단원의 10개 문장
-  currentIndex: 0,               // 현재 문장 인덱스 (0~9)
+  unitSentences: [],             // 현재 단원의 문장 목록 (기본 10개)
+  currentIndex: 0,               // 현재 문장 인덱스
   
   speechTimer: null,             // 3초 대기 타이머
   isSpeechCancelled: false,      // 음성 취소 플래그
   submittedUnitMap: new Map(),   // 이미 제출한 단원 맵 (pending/confirmed)
+
+  // 혼자 시험처럼 연습하기(practice) 전용 상태
+  practiceAnswerMode: "typed",   // "typed" | "photo"
+  allPracticeSentences: [],      // 단원의 원래 10개 문장 보관
+  isRetryRound: false,           // 틀린 문장만 다시 풀기 여부
+  typedAnswers: {},              // { [sentence_no]: string }
+  practiceCallbacks: {},         // { onChooseAnotherUnit }
+  practiceLineResults: [],       // 채점된 줄 목록
+  practiceResultsSaved: false,   // practice_results 중복 저장 방지 플래그
 
   // 1. 시험 모드 시작 진입점
   // mode: "teacher" 또는 "student"
@@ -118,6 +127,36 @@ const Exam = {
     this.closeOverlay();
     if (typeof window.openStudentMenu === "function") {
       window.openStudentMenu();
+    } else {
+      window.location.href = "student.html?view=menu";
+    }
+  },
+
+  // 혼자 시험처럼 연습하기 시작 (study.html 전용)
+  startPractice(unitData, unitSentences, answerMode = "typed", callbacks = {}) {
+    if (!unitData || !unitSentences || unitSentences.length === 0) {
+      alert("해당 단원의 문장 데이터를 찾을 수 없습니다.");
+      return;
+    }
+    this.mode = "practice";
+    this.practiceAnswerMode = answerMode;
+    this.selectedUnit = unitData;
+    this.allPracticeSentences = unitSentences.slice().sort((a, b) => a.sentence_no - b.sentence_no);
+    this.unitSentences = this.allPracticeSentences.slice();
+    this.isRetryRound = false;
+    this.typedAnswers = {};
+    this.practiceCallbacks = callbacks || {};
+    this.practiceLineResults = [];
+    this.practiceResultsSaved = false;
+
+    this.stopSpeech();
+    this.createOverlay();
+
+    if (answerMode === "photo") {
+      this.renderPromiseStep();
+    } else {
+      this.currentIndex = 0;
+      this.renderExamPlayStep();
     }
   },
 
@@ -171,15 +210,15 @@ const Exam = {
     this.openPhotoCapture();
   },
 
-  // 공통 상단 바 렌더링 (학생 모드에서는 항상 [🏠 학생 메뉴로] 버튼 포함)
+  // 공통 상단 바 렌더링 (학생/연습 모드에서는 항상 [🏠 학생 메뉴로] 버튼 포함)
   renderExamTopbar(titleHtml, includeFullscreen = false) {
-    const isStudent = this.mode === "student";
+    const showHomeBtn = this.mode === "student" || this.mode === "practice";
     return `
       <div class="exam-topbar">
         <div class="exam-unit-title">${titleHtml}</div>
         <div class="exam-top-actions">
           ${includeFullscreen ? `<button class="btn-exam-fullscreen" onclick="Exam.toggleFullscreen()">🖥️ 전체 화면</button>` : ""}
-          ${isStudent ? `<button class="btn-nav-home" onclick="Exam.goToStudentMenu()">🏠 학생 메뉴로</button>` : ""}
+          ${showHomeBtn ? `<button class="btn-nav-home" onclick="Exam.goToStudentMenu()">🏠 학생 메뉴로</button>` : ""}
           <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 닫기</button>
         </div>
       </div>
@@ -330,8 +369,14 @@ const Exam = {
     }
   },
 
-  // 5. 2단계: "공책에 쓰는 약속" 카드 (학생 모드 전용)
+  // 5. 2단계: "공책에 쓰는 약속" 카드 (학생 시험 & 연습 사진 모드)
   renderPromiseStep() {
+    const isPractice = this.mode === "practice";
+    const startLabel = isPractice ? "🤙 확인했어요! 연습 시작" : "🤙 약속 확인했어요! 시험 시작";
+    const rule1 = (isPractice && this.isRetryRound)
+      ? "틀렸던 문장 번호와 점(예: 2. 5. …)을 줄 맨 앞에 꼭 써요"
+      : "줄 맨 앞에 번호와 점(1. 2. …)을 꼭 써요";
+
     this.overlayEl.innerHTML = `
       <div class="exam-container">
         <!-- 상단 헤더 바 -->
@@ -343,7 +388,7 @@ const Exam = {
           <div class="exam-promise-list">
             <div class="exam-promise-item">
               <span class="exam-promise-num">1</span>
-              <span>줄 맨 앞에 번호와 점(1. 2. …)을 꼭 써요</span>
+              <span>${rule1}</span>
             </div>
             <div class="exam-promise-item">
               <span class="exam-promise-num">2</span>
@@ -357,15 +402,16 @@ const Exam = {
               <span class="exam-promise-num">4</span>
               <span>사진은 위에서 똑바로, 그림자 없이 밝은 곳에서 찍어요</span>
             </div>
+            ${isPractice ? "" : `
             <div class="exam-promise-item">
               <span class="exam-promise-num">5</span>
               <span>개인정보를 위해 이름은 사진에 나오지 않게 해요</span>
-            </div>
+            </div>`}
           </div>
 
           <div style="text-align: center;">
             <button id="btn-promise-ok" class="btn-primary-large" style="font-size: 26px; padding: 18px 48px; background-color: var(--dancheong-blue);">
-              <span>🤙 약속 확인했어요! 시험 시작</span>
+              <span>${startLabel}</span>
               <span>▶</span>
             </button>
           </div>
@@ -379,7 +425,7 @@ const Exam = {
     });
   },
 
-  // 6. 3단계: 시험 문제 진행 화면 (1~10번 문장)
+  // 6. 3단계: 시험 문제 진행 화면 (1~10번 문장, 문장 글자 절대 미표시)
   renderExamPlayStep() {
     this.stopSpeech();
     const sentenceObj = this.unitSentences[this.currentIndex];
@@ -388,14 +434,54 @@ const Exam = {
     const isLast = this.currentIndex === this.unitSentences.length - 1;
 
     const isTeacher = this.mode === "teacher";
+    const isPractice = this.mode === "practice";
+    const isTypedPractice = isPractice && this.practiceAnswerMode === "typed";
+
+    let topTitlePrefix = "📝 [받아쓰기 시험]";
+    if (isTeacher) {
+      topTitlePrefix = "📢 [교사용 TV 모드]";
+    } else if (isPractice) {
+      topTitlePrefix = this.practiceAnswerMode === "typed"
+        ? "🎧 [시험처럼 연습 · ⌨️ 타자]"
+        : "🎧 [시험처럼 연습 · 📸 사진]";
+    }
+
+    const progressBadge = (isPractice && this.isRetryRound)
+      ? `<div style="font-family:'Jua',sans-serif; font-size:20px; color:var(--dancheong-blue); margin-bottom:6px;">틀린 문장 다시 풀기 (${this.currentIndex + 1} / ${this.unitSentences.length})</div>`
+      : "";
+
+    const savedTyped = isTypedPractice ? (this.typedAnswers[sentenceNo] || "") : "";
+    const typedInputHtml = isTypedPractice ? `
+      <div class="exam-typed-wrap">
+        <input
+          type="text"
+          id="exam-typed-input"
+          class="writing-input exam-typed-input"
+          placeholder="들은 문장을 여기에 적어요"
+          value="${this.escapeHtml(savedTyped)}"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
+        >
+      </div>
+    ` : "";
+
+    let nextBtnLabel = "다음 문장 ▶";
+    if (isTypedPractice) {
+      nextBtnLabel = isLast ? "📝 채점하기" : "다음 ▶";
+    } else if (isLast) {
+      nextBtnLabel = isPractice ? "사진 찍으러 가기 ▶" : "시험 마치기 ▶";
+    }
 
     this.overlayEl.innerHTML = `
       <div class="exam-container">
         <!-- 상단 헤더 바 -->
-        ${this.renderExamTopbar(`${isTeacher ? "📢 [교사용 TV 모드]" : "📝 [받아쓰기 시험]"} ${this.selectedUnit.semester} ${this.selectedUnit.unit_no}단원: ${this.escapeHtml(this.selectedUnit.unit_title)}`, true)}
+        ${this.renderExamTopbar(`${topTitlePrefix} ${this.selectedUnit.semester} ${this.selectedUnit.unit_no}단원: ${this.escapeHtml(this.selectedUnit.unit_title)}`, true)}
 
         <!-- 중앙 메인 카드 (문장 글자는 절대 표시하지 않음!) -->
         <div class="exam-main-card">
+          ${progressBadge}
           <!-- 멀리서도 보이는 초대형 문장 번호 -->
           <div class="exam-big-number">
             ${sentenceNo}번 문장
@@ -419,13 +505,15 @@ const Exam = {
             </button>
           </div>
 
+          ${typedInputHtml}
+
           <!-- 이전 / 다음 문장 이동 네비게이션 -->
           <div class="exam-nav-row">
             <button id="btn-exam-prev" class="btn-exam-prev" ${isFirst ? "disabled" : ""}>
               <span>◀ 이전 문장</span>
             </button>
-            <button id="btn-exam-next" class="btn-exam-next">
-              <span>${isLast ? "시험 마치기 ▶" : "다음 문장 ▶"}</span>
+            <button id="btn-exam-next" class="btn-exam-next" ${isTypedPractice && isLast ? 'style="background-color: var(--dancheong-green);"' : ""}>
+              <span>${nextBtnLabel}</span>
             </button>
           </div>
         </div>
@@ -438,6 +526,13 @@ const Exam = {
     const btnSlow = document.getElementById("btn-exam-slow");
     const btnPrev = document.getElementById("btn-exam-prev");
     const btnNext = document.getElementById("btn-exam-next");
+    const typedInputEl = document.getElementById("exam-typed-input");
+
+    if (typedInputEl) {
+      typedInputEl.addEventListener("input", (e) => {
+        this.typedAnswers[sentenceNo] = e.target.value;
+      });
+    }
 
     btnSpeak.addEventListener("click", () => {
       this.playTwiceWithInterval(sentenceObj.answer_text);
@@ -452,6 +547,9 @@ const Exam = {
     });
 
     btnPrev.addEventListener("click", () => {
+      if (typedInputEl) {
+        this.typedAnswers[sentenceNo] = typedInputEl.value;
+      }
       if (this.currentIndex > 0) {
         this.currentIndex--;
         this.renderExamPlayStep();
@@ -459,8 +557,15 @@ const Exam = {
     });
 
     btnNext.addEventListener("click", () => {
+      if (typedInputEl) {
+        this.typedAnswers[sentenceNo] = typedInputEl.value;
+      }
       if (isLast) {
-        this.renderFinishedStep();
+        if (isTypedPractice) {
+          this.finishTypedPractice();
+        } else {
+          this.renderFinishedStep();
+        }
       } else {
         this.currentIndex++;
         this.renderExamPlayStep();
@@ -579,6 +684,34 @@ const Exam = {
           </div>
         </div>
       `;
+    } else if (this.mode === "practice") {
+      // [혼자 연습 - 사진 모드 종료 화면]
+      this.overlayEl.innerHTML = `
+        <div class="exam-container">
+          ${this.renderExamTopbar(`🎧 ${this.selectedUnit.semester} ${this.selectedUnit.unit_no}단원 연습 완료`)}
+
+          <div class="exam-finish-card">
+            <img src="images/sejong-clap.png" alt="세종대왕 박수" style="height: 180px; width: auto; object-fit: contain; margin-bottom: 12px;">
+            <h1 class="exam-finish-title">
+              다 썼나요?<br>
+              이제 공책 사진을 찍어 채점해 봐요! 📸
+            </h1>
+            <p style="font-size: 21px; color: var(--text-sub); margin-bottom: 32px;">
+              공책 사진 한 장을 찍으면 AI가 글씨를 읽고 바로 채점해 줘요.
+            </p>
+
+            <div style="display: flex; flex-direction: column; gap: 14px; max-width: 440px; margin: 0 auto;">
+              <button id="btn-practice-photo-capture" class="btn-primary-large" style="background-color: #8B5CF6; font-size: 24px; padding: 18px 24px;">
+                <span>📸 공책 사진 찍어서 채점하기</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("btn-practice-photo-capture").addEventListener("click", () => {
+        this.openPhotoCapture();
+      });
     } else {
       // [학생 모드 종료 화면]
       this.overlayEl.innerHTML = `
@@ -815,8 +948,12 @@ const Exam = {
         return;
       }
 
-      // 읽기 성공 -> 결과 화면 렌더링
-      this.renderPhotoResultStep(imageDataUrl, readList);
+      // 읽기 성공 -> 모드에 따라 결과 화면 렌더링
+      if (this.mode === "practice") {
+        await this.finishPhotoPractice(imageDataUrl, readList);
+      } else {
+        this.renderPhotoResultStep(imageDataUrl, readList);
+      }
 
     } catch (err) {
       console.error("사진 전송 통신 오류:", err);
@@ -1273,6 +1410,320 @@ const Exam = {
         </div>
       </div>
     `;
+  },
+
+  // ==========================================
+  // 10. 🎧 혼자 시험처럼 연습하기 - 채점, 저장, 결과 화면
+  // ==========================================
+
+  // 한 줄 채점 (isCorrect / classifySentence 사용, 빈 답안 방어 포함)
+  gradePracticeLine(sentenceObj, rawWrittenText) {
+    const answerText = (sentenceObj.answer_text || "").trim();
+    const trimmed = (rawWrittenText || "").trim();
+    const hasWritten = trimmed.length > 0 && trimmed !== "(글자를 찾지 못했어요)";
+
+    let errorList = [];
+    let isLineCorrect = false;
+
+    if (hasWritten) {
+      if (typeof window.classifySentence === "function") {
+        errorList = window.classifySentence(answerText, trimmed);
+      }
+      if (typeof window.isCorrect === "function") {
+        isLineCorrect = window.isCorrect(answerText, trimmed);
+      } else {
+        isLineCorrect = errorList.length > 0 ? false : (answerText === trimmed);
+      }
+    } else {
+      isLineCorrect = false;
+      errorList = [];
+    }
+
+    const firstErrorType = isLineCorrect
+      ? null
+      : (errorList.length > 0 ? (errorList[0].error_type || "기타") : "기타");
+
+    return {
+      no: sentenceObj.sentence_no,
+      sentenceId: sentenceObj.id,
+      sentenceObj,
+      answerText,
+      writtenText: hasWritten ? trimmed : "",
+      isLineCorrect,
+      errorList,
+      firstErrorType,
+      aiMisread: false
+    };
+  },
+
+  // ⌨️ 타자로 연습 채점 및 저장
+  async finishTypedPractice() {
+    this.stopSpeech();
+    this.practiceLineResults = this.unitSentences.map(s =>
+      this.gradePracticeLine(s, this.typedAnswers[s.sentence_no] || "")
+    );
+    await this.savePracticeResults(this.practiceLineResults);
+    this.renderPracticeResultStep(null);
+  },
+
+  // 📸 사진으로 연습 채점 및 저장
+  async finishPhotoPractice(imageDataUrl, readList) {
+    this.stopSpeech();
+    const itemsMap = new Map();
+    readList.forEach(item => {
+      itemsMap.set(item.no, (item.text || "").trim());
+    });
+
+    // 다시 풀기일 때 학생이 원래 번호(예: 2, 5) 대신 1, 2로 썼을 경우 대비
+    const hasOriginalNoMatch = this.unitSentences.some(s => itemsMap.has(s.sentence_no));
+
+    this.practiceLineResults = this.unitSentences.map((s, idx) => {
+      let text = "";
+      if (itemsMap.has(s.sentence_no)) {
+        text = itemsMap.get(s.sentence_no);
+      } else if (this.isRetryRound && !hasOriginalNoMatch && itemsMap.has(idx + 1)) {
+        text = itemsMap.get(idx + 1);
+      }
+      return this.gradePracticeLine(s, text);
+    });
+
+    await this.savePracticeResults(this.practiceLineResults);
+    this.renderPracticeResultStep(imageDataUrl);
+  },
+
+  // practice_results 테이블에만 줄마다 저장 (성적 테이블에는 저장하지 않음)
+  async savePracticeResults(lineResults) {
+    if (this.practiceResultsSaved) return;
+    if (!supabaseClient || !lineResults || lineResults.length === 0) return;
+
+    const student = (typeof Session !== "undefined" && Session.getStudent) ? Session.getStudent() : null;
+    if (!student || !student.classNo || !student.studentNo) return;
+
+    const rows = lineResults.map(r => ({
+      class_no: student.classNo,
+      student_no: student.studentNo,
+      activity: "exam_practice",
+      answer_mode: this.practiceAnswerMode,
+      sentence_id: r.sentenceId,
+      prompt_text: r.answerText,
+      written_text: r.writtenText,
+      is_correct: Boolean(r.isLineCorrect),
+      error_type: r.isLineCorrect ? null : (r.firstErrorType || "기타")
+    }));
+
+    try {
+      const { error } = await supabaseClient
+        .from("practice_results")
+        .insert(rows);
+
+      if (error) {
+        console.error("practice_results 저장 실패:", error);
+      } else {
+        this.practiceResultsSaved = true;
+      }
+    } catch (err) {
+      console.error("practice_results 저장 예외:", err);
+    }
+  },
+
+  // 연습 채점 결과 화면 렌더링
+  renderPracticeResultStep(imageDataUrl = null) {
+    if (imageDataUrl !== undefined) {
+      this.currentPracticePhotoUrl = imageDataUrl;
+    }
+
+    const activeLines = this.practiceLineResults.filter(l => !l.aiMisread);
+    const totalScored = activeLines.length;
+    const correctScored = activeLines.filter(l => l.isLineCorrect).length;
+    const excludedCount = this.practiceLineResults.length - totalScored;
+    const wrongActiveLines = activeLines.filter(l => !l.isLineCorrect);
+
+    const isPhoto = this.practiceAnswerMode === "photo";
+    const isAllRight = totalScored > 0 && correctScored === totalScored;
+    const sejongSrc = isAllRight ? "images/sejong-clap.png" : "images/sejong-think.png";
+    const sejongAlt = isAllRight ? "참 잘했구나" : "같이 살펴보자꾸나";
+
+    const linesHtml = this.practiceLineResults.map(r => {
+      let cardClass = "practice-result-line";
+      if (r.aiMisread) {
+        cardClass += " excluded";
+      } else if (r.isLineCorrect) {
+        cardClass += " correct";
+      } else {
+        cardClass += " wrong";
+      }
+
+      let statusHtml = "";
+      if (r.aiMisread) {
+        statusHtml = `<span class="practice-status-excluded">🙋 점수에서 뺐어요</span>`;
+      } else if (r.isLineCorrect) {
+        statusHtml = `<span class="practice-status-ok">⭕ 맞음</span>`;
+      } else {
+        statusHtml = `<span class="practice-status-no">❌ 틀림</span>`;
+      }
+
+      // 틀린 줄일 때: 바른 문장 · 쓴 문장 · 유형 이름표
+      let bodyHtml = "";
+      if (r.aiMisread) {
+        bodyHtml = `
+          <div class="practice-line-row">
+            <span class="practice-line-label">바른 문장</span>
+            <span class="practice-line-sentence" style="color:var(--text-sub);">${this.escapeHtml(r.answerText)}</span>
+          </div>
+          <div class="practice-line-row" style="margin-top:4px;">
+            <span class="practice-line-label">AI가 읽은 글자</span>
+            <span class="practice-line-sentence" style="color:var(--text-sub);">${this.escapeHtml(r.writtenText || "(적지 않았어요)")}</span>
+          </div>
+        `;
+      } else if (r.isLineCorrect) {
+        bodyHtml = `
+          <div class="practice-line-row">
+            <span class="practice-line-label">바른 문장</span>
+            <span class="practice-line-sentence" style="color:#166534;">${this.escapeHtml(r.answerText)}</span>
+          </div>
+        `;
+      } else {
+        const typeTags = (r.errorList && r.errorList.length > 0)
+          ? r.errorList.map(err => `<span class="error-type-tag">${this.escapeHtml(err.error_type || "기타")}</span>`).join(" ")
+          : `<span class="error-type-tag">기타</span>`;
+
+        bodyHtml = `
+          <div class="practice-line-row">
+            <span class="practice-line-label answer">바른 문장</span>
+            <span class="practice-line-sentence" style="color:#166534;">${this.escapeHtml(r.answerText)}</span>
+          </div>
+          <div class="practice-line-row" style="margin-top:6px;">
+            <span class="practice-line-label mine">내가 쓴 문장</span>
+            <span class="practice-line-sentence" style="color:#9A3412;">${this.escapeHtml(r.writtenText || "(적지 않았어요)")}</span>
+          </div>
+          <div class="practice-line-tags">
+            <span style="font-size:16px; font-weight:700; color:var(--text-sub);">틀린 유형:</span>
+            ${typeTags}
+          </div>
+        `;
+      }
+
+      const flagBtnHtml = isPhoto ? `
+        <button
+          class="btn-ai-flag ${r.aiMisread ? "active" : ""}"
+          onclick="Exam.togglePracticeAiMisread(${r.no})"
+        >
+          ${r.aiMisread ? "↩️ 다시 점수에 넣기" : "🙋 AI가 잘못 읽었어요"}
+        </button>
+      ` : "";
+
+      return `
+        <div class="${cardClass}" id="practice-result-item-${r.no}">
+          <div class="practice-line-head">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <span class="practice-line-no">${r.no}번</span>
+              ${statusHtml}
+            </div>
+            ${flagBtnHtml}
+          </div>
+          ${bodyHtml}
+        </div>
+      `;
+    }).join("");
+
+    const aiNoticeHtml = isPhoto ? `
+      <div class="practice-ai-notice">
+        🤖 <strong>AI가 글씨를 잘못 읽었을 수도 있어요.</strong><br>
+        공책에 쓴 글씨와 다르게 읽힌 줄이 있다면 <strong>[🙋 AI가 잘못 읽었어요]</strong>를 눌러 점수에서 뺄 수 있어요.
+      </div>
+    ` : "";
+
+    const excludedNoteHtml = excludedCount > 0
+      ? `<div style="font-size:18px; color:#92400E; font-weight:700; margin-top:6px;">(AI가 잘못 읽은 ${excludedCount}문제는 점수에서 뺐어요)</div>`
+      : "";
+
+    this.overlayEl.innerHTML = `
+      <div class="exam-container">
+        ${this.renderExamTopbar(`🎧 ${this.selectedUnit.semester} ${this.selectedUnit.unit_no}단원 연습 결과`)}
+
+        <div class="card" style="margin-bottom: 24px;">
+          <div style="text-align: center; padding-bottom: 18px; border-bottom: 2px dashed var(--card-border); margin-bottom: 20px;">
+            <img
+              src="${sejongSrc}"
+              alt="${sejongAlt}"
+              style="height: 150px; width: auto; object-fit: contain; margin-bottom: 10px;"
+              onerror="this.style.display='none';"
+            >
+            <div class="practice-score-headline" id="practice-score-headline">
+              ${totalScored}문제 중 <span style="color:var(--dancheong-red);">${correctScored}</span>문제!
+            </div>
+            ${excludedNoteHtml}
+          </div>
+
+          ${aiNoticeHtml}
+
+          <div class="practice-result-list">
+            ${linesHtml}
+          </div>
+
+          <!-- 끝 화면 버튼들 -->
+          <div class="practice-end-actions">
+            ${wrongActiveLines.length > 0 ? `
+              <button id="btn-practice-retry-wrong" class="btn-primary-large" style="background-color: var(--dancheong-red);">
+                <span>🔁 틀린 문장만 다시 (${wrongActiveLines.length}문제)</span>
+              </button>
+            ` : ""}
+            <button id="btn-practice-other-unit" class="btn-primary-large" style="background-color: var(--dancheong-blue);">
+              <span>📚 다른 단원</span>
+            </button>
+            <button id="btn-practice-to-menu" class="btn-primary-large" style="background-color: var(--dancheong-green);">
+              <span>🏠 학생 메뉴로</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const btnRetry = document.getElementById("btn-practice-retry-wrong");
+    if (btnRetry) {
+      btnRetry.addEventListener("click", () => this.retryWrongPractice());
+    }
+    document.getElementById("btn-practice-other-unit").addEventListener("click", () => this.chooseAnotherUnit());
+    document.getElementById("btn-practice-to-menu").addEventListener("click", () => this.goToStudentMenu());
+  },
+
+  // 사진 연습 결과에서 [🙋 AI가 잘못 읽었어요] 토글 (점수에서 빼기/넣기)
+  togglePracticeAiMisread(sentenceNo) {
+    const line = this.practiceLineResults.find(l => l.no === sentenceNo);
+    if (!line) return;
+    line.aiMisread = !line.aiMisread;
+    this.renderPracticeResultStep(this.currentPracticePhotoUrl);
+  },
+
+  // [틀린 문장만 다시] 클릭 시
+  retryWrongPractice() {
+    const wrongSentences = this.practiceLineResults
+      .filter(l => !l.aiMisread && !l.isLineCorrect)
+      .map(l => l.sentenceObj)
+      .filter(Boolean);
+
+    if (wrongSentences.length === 0) return;
+
+    this.unitSentences = wrongSentences;
+    this.isRetryRound = true;
+    this.typedAnswers = {};
+    this.practiceLineResults = [];
+    this.practiceResultsSaved = false;
+    this.currentIndex = 0;
+
+    if (this.practiceAnswerMode === "photo") {
+      this.renderPromiseStep();
+    } else {
+      this.renderExamPlayStep();
+    }
+  },
+
+  // [다른 단원] 클릭 시
+  chooseAnotherUnit() {
+    this.closeOverlay();
+    if (this.practiceCallbacks && typeof this.practiceCallbacks.onChooseAnotherUnit === "function") {
+      this.practiceCallbacks.onChooseAnotherUnit();
+    }
   },
 
   // 1번 문장부터 다시 시작
