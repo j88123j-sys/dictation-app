@@ -11,6 +11,10 @@ let currentSemester = "1학기";    // 선택된 학기
 let selectedUnit = null;         // 선택된 단원
 let currentUnitSentences = [];   // 현재 단원의 10개 문장
 let selectedSentenceNos = new Set(); // 고른 틀린 문장 번호들
+let submittedUnitMap = new Map(); // 이미 제출한 단원 맵 (pending/confirmed)
+let myExamSubmissions = [];      // 내 성적 시험 목록
+let myExamLinesByExamId = new Map(); // 내 성적 시험별 줄 데이터
+let studentScoreChartInstance = null; // 내 성적 꺾은선 그래프 인스턴스
 
 // 맞춤법 도움말 문구
 const ERROR_HELP_TEXT = {
@@ -65,6 +69,7 @@ const studentMenuSection = document.getElementById("student-menu-section");
 const btnMenuWrite = document.getElementById("btn-menu-write");
 const btnMenuExam = document.getElementById("btn-menu-exam");
 const btnMenuPractice = document.getElementById("btn-menu-practice");
+const btnMenuScores = document.getElementById("btn-menu-scores");
 
 // 단원 선택
 const unitSelectSection = document.getElementById("unit-select-section");
@@ -96,6 +101,23 @@ const btnSubmitSentences = document.getElementById("btn-submit-sentences");
 const resultSection = document.getElementById("result-section");
 const resultCardList = document.getElementById("result-card-list");
 const btnResultMenu = document.getElementById("btn-result-menu");
+
+// 내 성적 화면
+const scoresSection = document.getElementById("scores-section");
+const btnBackToMenuFromScores = document.getElementById("btn-back-to-menu-from-scores");
+const scoreAvgValue = document.getElementById("score-avg-value");
+const scoreCountValue = document.getElementById("score-count-value");
+const scoreTop3List = document.getElementById("score-top3-list");
+const scoreChartWrap = document.getElementById("score-chart-wrap");
+const scoreChartEmpty = document.getElementById("score-chart-empty");
+const scoreExamList = document.getElementById("score-exam-list");
+
+const scoreDetailSection = document.getElementById("score-detail-section");
+const btnBackToScores = document.getElementById("btn-back-to-scores");
+const btnDetailToScores = document.getElementById("btn-detail-to-scores");
+const scoreDetailHeader = document.getElementById("score-detail-header");
+const scoreDetailPendingBanner = document.getElementById("score-detail-pending-banner");
+const scoreDetailLines = document.getElementById("score-detail-lines");
 
 
 // ==========================================
@@ -132,7 +154,9 @@ function showView(viewId) {
     wrongNumSection,
     allCorrectSection,
     sentenceInputSection,
-    resultSection
+    resultSection,
+    scoresSection,
+    scoreDetailSection
   ];
 
   views.forEach(v => {
@@ -290,30 +314,94 @@ function openStudentMenu() {
 // ==========================================
 // 5. 단원 선택 ("오늘 본 받아쓰기를 골라요")
 // ==========================================
+async function ensureSentencesLoaded() {
+  if (allSentences.length > 0) return true;
+  try {
+    const { data, error } = await supabaseClient
+      .from("sentences")
+      .select("id, semester, unit_no, unit_title, sentence_no, answer_text")
+      .order("id", { ascending: true });
+
+    if (error) {
+      console.error("sentences 로드 오류:", error);
+      return false;
+    }
+    allSentences = data || [];
+    return true;
+  } catch (err) {
+    console.error("통신 오류:", err);
+    return false;
+  }
+}
+
+async function loadSubmittedUnits() {
+  submittedUnitMap = new Map();
+  if (!currentUser || !currentUser.classNo || !currentUser.studentNo) return;
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("exam_submissions")
+      .select("id, semester, unit_no, status, created_at")
+      .eq("class_no", currentUser.classNo)
+      .eq("student_no", currentUser.studentNo)
+      .in("status", ["pending", "confirmed"]);
+
+    if (error) {
+      console.warn("제출 단원 조회 오류:", error);
+      return;
+    }
+    (data || []).forEach(row => {
+      submittedUnitMap.set(`${row.semester}_${row.unit_no}`, row);
+    });
+  } catch (err) {
+    console.warn("제출 단원 조회 예외:", err);
+  }
+}
+
+async function checkAlreadySubmittedUnit(classNo, studentNo, semester, unitNo) {
+  try {
+    const { data, error } = await supabaseClient
+      .from("exam_submissions")
+      .select("id, status, created_at")
+      .eq("class_no", classNo)
+      .eq("student_no", studentNo)
+      .eq("semester", semester)
+      .eq("unit_no", unitNo)
+      .in("status", ["pending", "confirmed"])
+      .limit(1);
+
+    if (error) {
+      console.warn("중복 제출 확인 오류:", error);
+      return null;
+    }
+    return (data && data.length > 0) ? data[0] : null;
+  } catch (err) {
+    console.warn("중복 제출 확인 예외:", err);
+    return null;
+  }
+}
+
+function formatMonthDay(isoStr) {
+  if (!isoStr) return "";
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return "";
+  return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+}
+
 async function startUnitSelection() {
   setSejong("sejong-smile.png", "어떤 단원을 공부했는지 골라 보렴.", "오늘 시험 본 단원을 골라요");
   showView("unit-select-section");
 
   if (allSentences.length === 0) {
     unitList.innerHTML = `<p style="text-align:center; padding:20px; color:#8F827A;">문장을 불러오는 중입니다...</p>`;
-    try {
-      const { data, error } = await supabaseClient
-        .from("sentences")
-        .select("id, semester, unit_no, unit_title, sentence_no, answer_text")
-        .order("id", { ascending: true });
-
-      if (error) {
-        console.error("sentences 로드 오류:", error);
-        unitList.innerHTML = `<p style="color:red; text-align:center;">문장을 불러오지 못했습니다.</p>`;
-        return;
-      }
-      allSentences = data || [];
-    } catch (err) {
-      console.error("통신 오류:", err);
+    const ok = await ensureSentencesLoaded();
+    if (!ok) {
+      unitList.innerHTML = `<p style="color:red; text-align:center;">문장을 불러오지 못했습니다.</p>`;
       return;
     }
   }
 
+  await loadSubmittedUnits();
   renderUnitButtons();
 }
 
@@ -340,17 +428,29 @@ function renderUnitButtons() {
       btn.classList.add("special-unit");
     }
 
-    btn.innerHTML = `
-      <span>${unitNo}. ${escapeHtml(unitTitle)}</span>
-      <span style="opacity: 0.8;">▶</span>
-    `;
-    btn.addEventListener("click", () => {
-      onSelectUnit({
-        semester: currentSemester,
-        unit_no: unitNo,
-        unit_title: unitTitle
+    const submittedInfo = submittedUnitMap.get(`${currentSemester}_${unitNo}`);
+    if (submittedInfo) {
+      const dateLabel = formatMonthDay(submittedInfo.created_at);
+      const datePart = dateLabel ? ` (${dateLabel})` : "";
+      btn.classList.add("unit-btn-submitted");
+      btn.disabled = true;
+      btn.innerHTML = `
+        <span>${unitNo}. ${escapeHtml(unitTitle)}</span>
+        <span class="unit-submitted-badge">✅ 이미 제출했어요${datePart}</span>
+      `;
+    } else {
+      btn.innerHTML = `
+        <span>${unitNo}. ${escapeHtml(unitTitle)}</span>
+        <span style="opacity: 0.8;">▶</span>
+      `;
+      btn.addEventListener("click", () => {
+        onSelectUnit({
+          semester: currentSemester,
+          unit_no: unitNo,
+          unit_title: unitTitle
+        });
       });
-    });
+    }
     unitList.appendChild(btn);
   });
 }
@@ -495,6 +595,11 @@ async function submitSentences() {
   btnSubmitSentences.textContent = "저장하는 중...";
 
   try {
+    const examSaved = await saveTypedExamRecord(inputsToSave);
+    if (!examSaved) {
+      return;
+    }
+
     const rows = inputsToSave.map(item => ({
       class_no: currentUser.classNo,
       student_no: currentUser.studentNo,
@@ -663,6 +768,504 @@ function showResultView(resultList) {
   showView("result-section");
 }
 
+// 직접 입력 제출(또는 다 맞았어요) 시 exam_submissions 및 exam_lines 10줄 저장
+async function saveTypedExamRecord(wrongInputs = []) {
+  if (!currentUser || !selectedUnit) return false;
+
+  const existing = await checkAlreadySubmittedUnit(
+    currentUser.classNo,
+    currentUser.studentNo,
+    selectedUnit.semester,
+    selectedUnit.unit_no
+  );
+  if (existing) {
+    alert("이 단원은 이미 제출했어요.");
+    return false;
+  }
+
+  const finalScore = Math.max(0, 10 - wrongInputs.length);
+  const { data: examSubData, error: examSubErr } = await supabaseClient
+    .from("exam_submissions")
+    .insert([{
+      class_no: currentUser.classNo,
+      student_no: currentUser.studentNo,
+      semester: selectedUnit.semester,
+      unit_no: selectedUnit.unit_no,
+      source: "typed",
+      status: "confirmed",
+      final_score: finalScore
+    }])
+    .select("id");
+
+  if (examSubErr || !examSubData || examSubData.length === 0) {
+    if (examSubErr && (examSubErr.code === "23505" || String(examSubErr.message || "").includes("23505"))) {
+      alert("이 단원은 이미 제출했어요.");
+      return false;
+    }
+    console.error("exam_submissions 저장 오류:", examSubErr);
+    alert("저장하는 중 오류가 발생했습니다.");
+    return false;
+  }
+
+  const examId = examSubData[0].id;
+  const wrongMap = new Map();
+  wrongInputs.forEach(item => {
+    wrongMap.set(item.sentence_no, item.written_text);
+  });
+
+  const linesToInsert = currentUnitSentences
+    .slice()
+    .sort((a, b) => a.sentence_no - b.sentence_no)
+    .map(s => {
+      const isWrong = wrongMap.has(s.sentence_no);
+      return {
+        exam_id: examId,
+        sentence_no: Number(s.sentence_no),
+        sentence_id: s.id,
+        ai_text: "",
+        ai_unsure: false,
+        student_flag: false,
+        final_text: isWrong ? wrongMap.get(s.sentence_no) : s.answer_text.trim(),
+        teacher_edited: false,
+        is_correct: !isWrong
+      };
+    });
+
+  const { error: linesErr } = await supabaseClient
+    .from("exam_lines")
+    .insert(linesToInsert);
+
+  if (linesErr) {
+    console.error("exam_lines 저장 오류:", linesErr);
+    try {
+      await supabaseClient.from("exam_submissions").delete().eq("id", examId);
+    } catch (delErr) {
+      console.error("exam_submissions 롤백 오류:", delErr);
+    }
+    alert("저장하는 중 오류가 발생했습니다.");
+    return false;
+  }
+
+  return true;
+}
+
+// "다 맞았어요!" 클릭 처리 (10점 저장)
+async function handleAllCorrect() {
+  if (!btnAllCorrect) return;
+  btnAllCorrect.disabled = true;
+  btnAllCorrect.textContent = "저장하는 중...";
+
+  try {
+    const saved = await saveTypedExamRecord([]);
+    if (!saved) return;
+
+    setSejong("sejong-clap.png", "참 잘했구나! 이번 받아쓰기는 100점이네요!", "우와! 다 맞았어요!");
+    showView("all-correct-section");
+  } catch (err) {
+    console.error("다 맞았어요 저장 예외:", err);
+    alert("서버와 통신할 수 없습니다.");
+  } finally {
+    btnAllCorrect.disabled = false;
+    btnAllCorrect.textContent = "다 맞았어요! 🎉";
+  }
+}
+
+
+// ==========================================
+// 8-2. 📊 내 성적 화면
+// ==========================================
+function getConfirmedScore10(sub, lines) {
+  if (sub.source === "typed" && typeof sub.final_score === "number") {
+    return sub.final_score;
+  }
+  if (Array.isArray(lines) && lines.length > 0 && lines.some(l => typeof l.is_correct === "boolean")) {
+    return lines.filter(l => l.is_correct === true).length;
+  }
+  if (typeof sub.final_score === "number") {
+    return sub.final_score > 10 ? Math.round(sub.final_score / 10) : sub.final_score;
+  }
+  return 0;
+}
+
+function getUnitTitle(semester, unitNo) {
+  const found = allSentences.find(s => s.semester === semester && s.unit_no === unitNo);
+  return found ? found.unit_title : "";
+}
+
+async function openMyScores() {
+  if (!currentUser) return;
+
+  setSejong("sejong.png", "틀린 곳을 연습하면 금방 늘 것이니라!", "내 받아쓰기 성적과 틀린 유형을 살펴봐요");
+  showView("scores-section");
+
+  scoreExamList.innerHTML = `<p class="score-empty-text">성적을 불러오는 중이에요... ⏳</p>`;
+  scoreTop3List.innerHTML = `<p class="score-empty-text">틀린 유형을 살펴보는 중이에요...</p>`;
+
+  try {
+    await ensureSentencesLoaded();
+
+    const [subsRes, errsRes] = await Promise.all([
+      supabaseClient
+        .from("exam_submissions")
+        .select("*")
+        .eq("class_no", currentUser.classNo)
+        .eq("student_no", currentUser.studentNo)
+        .in("status", ["pending", "confirmed"])
+        .order("created_at", { ascending: false }),
+      supabaseClient
+        .from("errors")
+        .select("error_type")
+        .eq("class_no", currentUser.classNo)
+        .eq("student_no", currentUser.studentNo)
+    ]);
+
+    if (subsRes.error) {
+      console.error("exam_submissions 조회 오류:", subsRes.error);
+      scoreExamList.innerHTML = `<p class="score-empty-text" style="color:var(--dancheong-red);">성적을 불러오지 못했습니다.</p>`;
+      return;
+    }
+
+    myExamSubmissions = subsRes.data || [];
+    myExamLinesByExamId = new Map();
+
+    if (myExamSubmissions.length > 0) {
+      const examIds = myExamSubmissions.map(s => s.id);
+      const { data: linesData, error: linesErr } = await supabaseClient
+        .from("exam_lines")
+        .select("*")
+        .in("exam_id", examIds)
+        .order("sentence_no", { ascending: true });
+
+      if (!linesErr && linesData) {
+        linesData.forEach(line => {
+          if (!myExamLinesByExamId.has(line.exam_id)) {
+            myExamLinesByExamId.set(line.exam_id, []);
+          }
+          myExamLinesByExamId.get(line.exam_id).push(line);
+        });
+      }
+    }
+
+    const myErrors = (!errsRes.error && errsRes.data) ? errsRes.data : [];
+
+    renderScoreSummaryAndTop3(myErrors);
+    renderScoreLineChart();
+    renderScoreExamList();
+  } catch (err) {
+    console.error("openMyScores 예외:", err);
+    scoreExamList.innerHTML = `<p class="score-empty-text" style="color:var(--dancheong-red);">서버와 통신할 수 없습니다.</p>`;
+  }
+}
+
+function renderScoreSummaryAndTop3(myErrors) {
+  const confirmedSubs = myExamSubmissions.filter(s => s.status === "confirmed");
+  scoreCountValue.textContent = `${myExamSubmissions.length}번`;
+
+  if (confirmedSubs.length > 0) {
+    const sum = confirmedSubs.reduce((acc, sub) => {
+      const lines = myExamLinesByExamId.get(sub.id) || [];
+      return acc + getConfirmedScore10(sub, lines);
+    }, 0);
+    const avg = sum / confirmedSubs.length;
+    const avgText = Number.isInteger(avg) ? `${avg}점` : `${avg.toFixed(1)}점`;
+    scoreAvgValue.textContent = avgText;
+
+    if (avg >= 9) {
+      setSejong("sejong-clap.png", "참 잘하고 있구나!", "내 받아쓰기 성적과 틀린 유형을 살펴봐요");
+    } else {
+      setSejong("sejong.png", "틀린 곳을 연습하면 금방 늘 것이니라!", "내 받아쓰기 성적과 틀린 유형을 살펴봐요");
+    }
+  } else {
+    scoreAvgValue.textContent = "- 점";
+    setSejong("sejong.png", "틀린 곳을 연습하면 금방 늘 것이니라!", "내 받아쓰기 성적과 틀린 유형을 살펴봐요");
+  }
+
+  // 자주 틀리는 유형 TOP 3 (errors 기준, 연습 가능한 8가지 유형)
+  const counts = {};
+  myErrors.forEach(row => {
+    const t = (row.error_type || "").trim();
+    if (t && t !== "기타") {
+      counts[t] = (counts[t] || 0) + 1;
+    }
+  });
+
+  const top3 = Object.keys(counts)
+    .sort((a, b) => counts[b] - counts[a])
+    .slice(0, 3);
+
+  if (top3.length === 0) {
+    scoreTop3List.innerHTML = `<p class="score-empty-text">아직 자주 틀리는 유형이 없어요! 참 잘하고 있어요 👏</p>`;
+    return;
+  }
+
+  scoreTop3List.innerHTML = top3.map((type, idx) => `
+    <div class="score-top3-item">
+      <div class="score-top3-left">
+        <span class="score-rank-badge">${idx + 1}</span>
+        <span class="score-type-name">${escapeHtml(type)}</span>
+        <span class="score-type-count">(${counts[type]}번)</span>
+      </div>
+      <a href="practice.html?type=${encodeURIComponent(type)}" class="btn-practice-weak">
+        🎧 이 유형 연습하기
+      </a>
+    </div>
+  `).join("");
+}
+
+function renderScoreLineChart() {
+  const confirmedAsc = myExamSubmissions
+    .filter(s => s.status === "confirmed")
+    .slice()
+    .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+
+  if (studentScoreChartInstance) {
+    studentScoreChartInstance.destroy();
+    studentScoreChartInstance = null;
+  }
+
+  if (confirmedAsc.length === 0 || typeof Chart === "undefined") {
+    scoreChartWrap.classList.add("hidden");
+    scoreChartEmpty.classList.remove("hidden");
+    return;
+  }
+
+  scoreChartWrap.classList.remove("hidden");
+  scoreChartEmpty.classList.add("hidden");
+
+  const labels = confirmedAsc.map(sub => {
+    const d = new Date(sub.created_at);
+    const datePart = isNaN(d.getTime()) ? "" : `${d.getMonth() + 1}/${d.getDate()}`;
+    return `${sub.unit_no}단원${datePart ? ` (${datePart})` : ""}`;
+  });
+
+  const scores = confirmedAsc.map(sub => {
+    const lines = myExamLinesByExamId.get(sub.id) || [];
+    return getConfirmedScore10(sub, lines);
+  });
+
+  const ctx = document.getElementById("student-score-chart").getContext("2d");
+  studentScoreChartInstance = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [{
+        label: "점수",
+        data: scores,
+        borderColor: "#1B3B6F",
+        backgroundColor: "rgba(27, 59, 111, 0.12)",
+        borderWidth: 3,
+        fill: true,
+        tension: 0.25,
+        pointRadius: 6,
+        pointHoverRadius: 8,
+        pointBackgroundColor: "#C23B22",
+        pointBorderColor: "#FFFFFF",
+        pointBorderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (item) => ` ${item.raw}점 / 10점`
+          }
+        }
+      },
+      scales: {
+        y: {
+          min: 0,
+          max: 10,
+          ticks: {
+            stepSize: 2,
+            font: { size: 14, weight: "bold" },
+            callback: (val) => `${val}점`
+          }
+        },
+        x: {
+          ticks: { font: { size: 13, weight: "bold" } }
+        }
+      }
+    }
+  });
+}
+
+function renderScoreExamList() {
+  if (myExamSubmissions.length === 0) {
+    scoreExamList.innerHTML = `<p class="score-empty-text">아직 본 받아쓰기 시험이 없어요. 시험을 보거나 기록을 남겨 보아요!</p>`;
+    return;
+  }
+
+  scoreExamList.innerHTML = "";
+  myExamSubmissions.forEach(sub => {
+    const unitTitle = getUnitTitle(sub.semester, sub.unit_no);
+    const fullTitle = `${sub.semester} ${sub.unit_no}단원${unitTitle ? " " + unitTitle : ""}`;
+    const dateLabel = formatMonthDay(sub.created_at) || (sub.created_at ? sub.created_at.slice(0, 10) : "-");
+    const methodLabel = sub.source === "typed" ? "✏️ 직접" : "📸 사진";
+
+    let scoreBadgeHtml = "";
+    if (sub.status === "confirmed") {
+      const lines = myExamLinesByExamId.get(sub.id) || [];
+      const score10 = getConfirmedScore10(sub, lines);
+      scoreBadgeHtml = `<span class="score-badge-confirmed">✅ ${score10}점</span>`;
+    } else {
+      const aiScore10 = typeof sub.ai_score === "number" ? sub.ai_score : 0;
+      scoreBadgeHtml = `<span class="score-badge-pending">⏳ 선생님이 확인 중이에요 (AI 잠정 ${aiScore10}점)</span>`;
+    }
+
+    const btn = document.createElement("button");
+    btn.className = "score-exam-item";
+    btn.innerHTML = `
+      <div>
+        <div class="score-exam-meta">
+          <span>📅 ${escapeHtml(dateLabel)}</span>
+          <span class="score-source-pill">${methodLabel}</span>
+        </div>
+        <div class="score-exam-title">${escapeHtml(fullTitle)}</div>
+      </div>
+      <div>${scoreBadgeHtml}</div>
+    `;
+    btn.addEventListener("click", () => openScoreDetail(sub.id));
+    scoreExamList.appendChild(btn);
+  });
+}
+
+function openScoreDetail(examId) {
+  const sub = myExamSubmissions.find(s => String(s.id) === String(examId));
+  if (!sub) return;
+
+  const lines = myExamLinesByExamId.get(sub.id) || [];
+  const lineMap = new Map();
+  lines.forEach(l => lineMap.set(Number(l.sentence_no), l));
+
+  const unitTitle = getUnitTitle(sub.semester, sub.unit_no);
+  const fullTitle = `${sub.semester} ${sub.unit_no}단원${unitTitle ? " " + unitTitle : ""}`;
+  const dateLabel = formatMonthDay(sub.created_at) || "-";
+  const methodLabel = sub.source === "typed" ? "✏️ 직접" : "📸 사진";
+  const isPending = sub.status === "pending";
+
+  let scoreBadgeHtml = "";
+  if (isPending) {
+    const aiScore10 = typeof sub.ai_score === "number" ? sub.ai_score : 0;
+    scoreBadgeHtml = `<span class="score-badge-pending">⏳ 선생님이 확인 중이에요 (AI 잠정 ${aiScore10}점)</span>`;
+    scoreDetailPendingBanner.classList.remove("hidden");
+  } else {
+    const score10 = getConfirmedScore10(sub, lines);
+    scoreBadgeHtml = `<span class="score-badge-confirmed">✅ ${score10}점</span>`;
+    scoreDetailPendingBanner.classList.add("hidden");
+  }
+
+  scoreDetailHeader.innerHTML = `
+    <div>
+      <div class="score-exam-meta">
+        <span>📅 ${escapeHtml(dateLabel)}</span>
+        <span class="score-source-pill">${methodLabel}</span>
+      </div>
+      <div class="score-exam-title">${escapeHtml(fullTitle)}</div>
+    </div>
+    <div>${scoreBadgeHtml}</div>
+  `;
+
+  const unitSentences = allSentences
+    .filter(s => s.semester === sub.semester && s.unit_no === sub.unit_no)
+    .sort((a, b) => a.sentence_no - b.sentence_no);
+
+  const cardsHtml = [];
+  for (let no = 1; no <= 10; no++) {
+    const sentObj = unitSentences.find(s => s.sentence_no === no);
+    const answerText = sentObj ? sentObj.answer_text.trim() : "";
+    const line = lineMap.get(no);
+
+    const writtenText = isPending
+      ? ((line && line.ai_text != null) ? String(line.ai_text).trim() : "")
+      : ((line && line.final_text != null) ? String(line.final_text).trim() : ((line && line.ai_text != null) ? String(line.ai_text).trim() : ""));
+
+    let lineCorrect = false;
+    if (!isPending && line && typeof line.is_correct === "boolean") {
+      lineCorrect = line.is_correct;
+    } else if (typeof window.isCorrect === "function") {
+      lineCorrect = window.isCorrect(answerText, writtenText);
+    } else {
+      lineCorrect = (answerText === writtenText);
+    }
+
+    if (lineCorrect) {
+      cardsHtml.push(`
+        <div class="score-line-card line-correct">
+          <div class="score-line-top">
+            <span class="score-line-no">${no}번 문장</span>
+            <span class="score-line-status-ok">⭕ 맞았어요</span>
+          </div>
+          <div class="score-compare-text">${escapeHtml(answerText || writtenText)}</div>
+        </div>
+      `);
+    } else {
+      const errorList = (typeof window.classifySentence === "function")
+        ? window.classifySentence(answerText, writtenText)
+        : [];
+
+      const wrongWords = errorList.map(e => e.written_word);
+      const correctWords = errorList.map(e => e.correct_word);
+
+      const highlightedAnswer = highlightWords(answerText, correctWords, "highlight-correct");
+      const highlightedMine = writtenText
+        ? highlightWords(writtenText, wrongWords, "highlight-wrong")
+        : `<span style="color:var(--text-muted);">(쓰지 않았어요)</span>`;
+
+      let errorsHtml = "";
+      if (errorList.length > 0) {
+        errorsHtml = `
+          <div class="score-line-errors">
+            ${errorList.map(err => {
+              const cleanType = err.error_type || "기타";
+              return `
+                <span class="score-error-chip">
+                  <span style="color:var(--dancheong-red); text-decoration:line-through;">${escapeHtml(err.written_word || "-")}</span>
+                  <span style="color:#94A3B8;">➔</span>
+                  <span style="color:var(--dancheong-green);">${escapeHtml(err.correct_word || "-")}</span>
+                  <span class="error-type-tag">${escapeHtml(cleanType)}</span>
+                </span>
+              `;
+            }).join("")}
+          </div>
+        `;
+      } else {
+        errorsHtml = `
+          <div class="score-line-errors">
+            <span class="error-type-tag">기타</span>
+          </div>
+        `;
+      }
+
+      cardsHtml.push(`
+        <div class="score-line-card line-wrong">
+          <div class="score-line-top">
+            <span class="score-line-no">${no}번 문장</span>
+            <span class="score-line-status-no">❌ 틀렸어요</span>
+          </div>
+          <div class="score-compare-grid">
+            <div class="score-compare-box answer">
+              <span class="score-compare-label" style="color:var(--dancheong-green);">💡 바른 문장</span>
+              <div class="score-compare-text">${highlightedAnswer}</div>
+            </div>
+            <div class="score-compare-box mine">
+              <span class="score-compare-label" style="color:#EA580C;">✏️ 내가 쓴 문장</span>
+              <div class="score-compare-text">${highlightedMine}</div>
+            </div>
+          </div>
+          ${errorsHtml}
+        </div>
+      `);
+    }
+  }
+
+  scoreDetailLines.innerHTML = cardsHtml.join("");
+  setSejong("sejong-think.png", "틀렸던 문장을 바른 문장과 나란히 살펴보자꾸나.", "1~10번 채점 결과를 자세히 살펴봐요");
+  showView("score-detail-section");
+}
+
 
 // ==========================================
 // 9. 이벤트 리스너 연결
@@ -771,6 +1374,20 @@ function setupEventListeners() {
     window.location.href = "practice.html";
   });
 
+  // 학생 메뉴 4: 내 성적
+  if (btnMenuScores) {
+    btnMenuScores.addEventListener("click", openMyScores);
+  }
+  if (btnBackToMenuFromScores) {
+    btnBackToMenuFromScores.addEventListener("click", openStudentMenu);
+  }
+  if (btnBackToScores) {
+    btnBackToScores.addEventListener("click", openMyScores);
+  }
+  if (btnDetailToScores) {
+    btnDetailToScores.addEventListener("click", openMyScores);
+  }
+
   // 단원 화면에서 메뉴로 돌아가기
   backToMenuFromUnits.addEventListener("click", openStudentMenu);
 
@@ -800,10 +1417,7 @@ function setupEventListeners() {
   });
 
   // 다 맞았어요 버튼
-  btnAllCorrect.addEventListener("click", () => {
-    setSejong("sejong-clap.png", "참 잘했구나! 이번 받아쓰기는 100점이네요!", "우와! 다 맞았어요!");
-    showView("all-correct-section");
-  });
+  btnAllCorrect.addEventListener("click", handleAllCorrect);
 
   btnCongratsMenu.addEventListener("click", openStudentMenu);
 
@@ -834,18 +1448,19 @@ function escapeHtml(text) {
 // 시험 모드에서 직접 입력 제출하기로 넘어왔을 때 호출되는 전역 함수
 window.goToDictationInput = async function(unitData) {
   if (!unitData) return;
-  // 문장 목록이 없으면 먼저 로드
-  if (allSentences.length === 0) {
-    try {
-      const { data, error } = await supabaseClient
-        .from("sentences")
-        .select("id, semester, unit_no, unit_title, sentence_no, answer_text")
-        .order("id", { ascending: true });
-      if (!error && data) {
-        allSentences = data;
-      }
-    } catch (e) {
-      console.warn("문장 로드 예외:", e);
+  await ensureSentencesLoaded();
+
+  if (currentUser) {
+    const existing = await checkAlreadySubmittedUnit(
+      currentUser.classNo,
+      currentUser.studentNo,
+      unitData.semester,
+      unitData.unit_no
+    );
+    if (existing) {
+      alert("이 단원은 이미 제출했어요.");
+      await startUnitSelection();
+      return;
     }
   }
 

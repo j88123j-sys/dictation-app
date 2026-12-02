@@ -1118,13 +1118,85 @@ function renderPendingSubmissionsTable(subs) {
         <td style="font-weight: 700; color: #1E3A8A;">${aiScoreStr}</td>
         <td>${attentionBadge}</td>
         <td style="text-align: center;">
-          <button class="btn-review-action" onclick="openExamReviewModal('${sub.id}')">
-            검토하기 ▶
-          </button>
+          <div class="photo-action-group">
+            <button class="btn-review-action" onclick="openExamReviewModal('${sub.id}')">
+              검토하기 ▶
+            </button>
+            ${sub.status === "pending" ? `
+              <button class="btn-reopen-exam" onclick="reopenPendingExam('${sub.id}', ${sub.student_no}, '${escapeForSpeech(sub.semester)}', ${sub.unit_no})">
+                🔁 다시 제출하게 하기
+              </button>
+            ` : ""}
+          </div>
         </td>
       </tr>
     `;
   }).join("");
+}
+
+// pending 시험을 다시 제출 가능(reopened)하게 되돌리고 보관함 사진 삭제
+async function reopenPendingExam(submissionId, studentNo, semester, unitNo) {
+  const ok = confirm(
+    `${studentNo}번 학생의 ${semester} ${unitNo}단원 제출을 취소하고 다시 제출하게 할까요?\n(보관함에 있는 공책 사진도 함께 삭제됩니다.)`
+  );
+  if (!ok) return;
+
+  try {
+    let sub = pendingExamSubmissions.find(s => String(s.id) === String(submissionId));
+    if (!sub) {
+      const { data, error } = await supabaseClient
+        .from("exam_submissions")
+        .select("id, status, photo_path")
+        .eq("id", submissionId)
+        .single();
+      if (error || !data) {
+        alert("시험 제출 정보를 찾지 못했습니다.");
+        return;
+      }
+      sub = data;
+    }
+
+    if (sub.status !== "pending") {
+      alert("이미 확인이 끝난 시험은 다시 제출하게 할 수 없습니다.");
+      return;
+    }
+
+    const photoPath = sub.photo_path;
+
+    const { error: updateErr } = await supabaseClient
+      .from("exam_submissions")
+      .update({
+        status: "reopened",
+        photo_path: null
+      })
+      .eq("id", submissionId)
+      .eq("status", "pending");
+
+    if (updateErr) {
+      console.error("exam_submissions reopened 변경 오류:", updateErr);
+      alert("다시 제출하게 처리하지 못했습니다: " + updateErr.message);
+      return;
+    }
+
+    if (photoPath) {
+      try {
+        const { error: delErr } = await supabaseClient.storage
+          .from("exam-photos")
+          .remove([photoPath]);
+        if (delErr) {
+          console.warn("Storage 사진 삭제 오류:", delErr);
+        }
+      } catch (storageErr) {
+        console.warn("Storage 사진 삭제 예외:", storageErr);
+      }
+    }
+
+    alert(`${studentNo}번 학생이 ${semester} ${unitNo}단원을 다시 제출할 수 있도록 열었습니다.`);
+    await fetchPendingExamSubmissions();
+  } catch (err) {
+    console.error("reopenPendingExam 예외:", err);
+    alert("처리 중 오류가 발생했습니다.");
+  }
 }
 
 // 상세 검토 모달 열기
@@ -1615,6 +1687,7 @@ window.openExamReviewModal = openExamReviewModal;
 window.closeExamReviewModal = closeExamReviewModal;
 window.handleReviewLineChange = handleReviewLineChange;
 window.confirmExamReviewDone = confirmExamReviewDone;
+window.reopenPendingExam = reopenPendingExam;
 
 function escapeForSpeech(text) {
   if (!text) return "";

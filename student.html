@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>슬기로운 받아쓰기 생활</title>
   <link rel="stylesheet" href="css/style.css">
-  <!-- Supabase 공식 라이브러리 불러오기 -->
+  <!-- Supabase 공식 라이브러리 및 Chart.js 불러오기 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
   <div class="container">
@@ -160,6 +161,12 @@
           <span>🎧 듣고 연습하기</span>
           <span class="menu-btn-arrow">▶</span>
         </a>
+
+        <!-- 5) 내 성적 -->
+        <button id="btn-menu-scores" class="menu-card-btn menu-btn-scores">
+          <span>📊 내 성적</span>
+          <span class="menu-btn-arrow">▶</span>
+        </button>
       </div>
     </section>
 
@@ -286,6 +293,82 @@
 
       <button id="btn-result-menu" class="btn-primary-large" style="margin-top: 10px;">
         🏠 학생 메뉴로 돌아가기
+      </button>
+    </section>
+
+    <!-- =========================================
+         8. 내 성적 (요약 + 그래프 + 시험 목록)
+         ========================================= -->
+    <section id="scores-section" class="card hidden">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px;">
+        <h2 class="section-title" style="margin-bottom: 0;">📊 내 성적</h2>
+        <button id="btn-back-to-menu-from-scores" class="btn-link" style="font-size: 17px;">◀ 메뉴로</button>
+      </div>
+
+      <!-- 요약 카드 -->
+      <div class="score-summary-card">
+        <div class="score-stat-grid">
+          <div class="score-stat-box">
+            <span class="score-stat-label">확정된 시험 평균</span>
+            <strong id="score-avg-value" class="score-stat-value">-</strong>
+          </div>
+          <div class="score-stat-box">
+            <span class="score-stat-label">지금까지 본 시험</span>
+            <strong id="score-count-value" class="score-stat-value">0번</strong>
+          </div>
+        </div>
+
+        <div class="score-top3-wrap">
+          <h3 class="score-sub-heading">🎯 내가 자주 틀리는 유형 TOP 3</h3>
+          <div id="score-top3-list" class="score-top3-list">
+            <!-- 자바스크립트로 생성 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 점수 변화 꺾은선 그래프 -->
+      <div class="score-chart-card">
+        <h3 class="score-sub-heading">📈 내 점수 변화 (선생님 확인 완료 기준)</h3>
+        <div id="score-chart-wrap" class="score-chart-wrap">
+          <canvas id="student-score-chart"></canvas>
+        </div>
+        <p id="score-chart-empty" class="score-empty-text hidden">
+          아직 확정된 시험이 없어서 그래프를 그릴 수 없어요.
+        </p>
+      </div>
+
+      <!-- 시험 목록 (최근 것이 위) -->
+      <div>
+        <h3 class="score-sub-heading" style="margin-bottom: 12px;">📝 내가 본 받아쓰기 시험</h3>
+        <div id="score-exam-list" class="score-exam-list">
+          <!-- 자바스크립트로 생성 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================
+         9. 내 성적 - 시험 상세 보기 (1~10번)
+         ========================================= -->
+    <section id="score-detail-section" class="card hidden">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+        <span class="step-badge" style="font-size: 20px; color: var(--dancheong-blue);">📝 시험 결과 자세히 보기</span>
+        <button id="btn-back-to-scores" class="btn-link" style="font-size: 17px;">◀ 성적 목록으로</button>
+      </div>
+
+      <div id="score-detail-header" class="score-detail-header">
+        <!-- 단원, 날짜, 낸 방법, 점수 -->
+      </div>
+
+      <div id="score-detail-pending-banner" class="score-pending-banner hidden">
+        ⏳ 아직 확정 전이에요! 선생님이 공책 사진을 확인하시면 최종 점수와 바른 기록으로 확정돼요.
+      </div>
+
+      <div id="score-detail-lines" class="score-detail-lines">
+        <!-- 1~10번 결과 카드들 -->
+      </div>
+
+      <button id="btn-detail-to-scores" class="btn-primary-large" style="margin-top: 16px;">
+        ◀ 성적 목록으로 돌아가기
       </button>
     </section>
   </div>

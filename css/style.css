@@ -565,6 +565,13 @@ header.app-header .cheer-text {
   background-color: #725243;
 }
 
+.menu-btn-scores {
+  background-color: #0F766E;
+}
+.menu-btn-scores:hover {
+  background-color: #115E59;
+}
+
 .menu-btn-arrow {
   font-size: 24px;
   opacity: 0.8;
@@ -840,6 +847,38 @@ header.app-header .cheer-text {
 .unit-btn.special-unit:hover {
   border-color: var(--dancheong-orange);
   background-color: #FFEDD5;
+}
+
+.unit-btn.unit-btn-submitted,
+.unit-btn.special-unit.unit-btn-submitted {
+  background: #E2E8F0;
+  background-color: #E2E8F0;
+  border-color: #CBD5E1;
+  color: #64748B;
+  cursor: not-allowed;
+  transform: none;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.unit-btn.unit-btn-submitted:hover,
+.unit-btn.special-unit.unit-btn-submitted:hover {
+  background: #E2E8F0;
+  background-color: #E2E8F0;
+  border-color: #CBD5E1;
+  color: #64748B;
+  transform: none;
+}
+
+.unit-submitted-badge {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: #475569;
+  background-color: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  padding: 4px 10px;
+  border-radius: 16px;
 }
 
 /* =========================================
@@ -2103,6 +2142,380 @@ header.app-header .cheer-text {
   align-items: center;
 }
 
+/* =========================================
+   📊 내 성적 화면 스타일
+   ========================================= */
+.score-summary-card {
+  background: linear-gradient(135deg, #F0FDF4 0%, #EFF6FF 100%);
+  border: 2px solid #BFDBFE;
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  margin-bottom: 22px;
+}
 
+.score-stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 18px;
+}
 
+@media (max-width: 520px) {
+  .score-stat-grid {
+    grid-template-columns: 1fr;
+  }
+}
 
+.score-stat-box {
+  background-color: #FFFFFF;
+  border: 2px solid #DBEAFE;
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.score-stat-label {
+  display: block;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-sub);
+  margin-bottom: 4px;
+}
+
+.score-stat-value {
+  font-family: 'Jua', sans-serif;
+  font-size: 34px;
+  color: var(--dancheong-blue);
+}
+
+.score-sub-heading {
+  font-family: 'Jua', sans-serif;
+  font-size: 22px;
+  color: var(--dancheong-blue);
+  margin-bottom: 10px;
+}
+
+.score-top3-wrap {
+  background-color: #FFFFFF;
+  border: 2px solid #E2E8F0;
+  border-radius: var(--radius-md);
+  padding: 16px;
+}
+
+.score-top3-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.score-top3-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  background-color: #FFFDF9;
+  border: 1px solid #EAE0D4;
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+}
+
+.score-top3-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.score-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background-color: var(--dancheong-yellow-soft);
+  color: #92400E;
+  font-family: 'Jua', sans-serif;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.score-type-name {
+  font-family: 'Jua', sans-serif;
+  font-size: 21px;
+  color: var(--text-main);
+}
+
+.score-type-count {
+  font-size: 17px;
+  color: var(--dancheong-red);
+  font-weight: 700;
+}
+
+.btn-practice-weak {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--dancheong-blue);
+  color: #FFFFFF;
+  font-family: 'Jua', sans-serif;
+  font-size: 18px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-practice-weak:hover {
+  background-color: var(--dancheong-blue-hover);
+  transform: translateY(-1px);
+}
+
+.score-chart-card {
+  background-color: #FFFDF9;
+  border: 2px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  margin-bottom: 24px;
+}
+
+.score-chart-wrap {
+  position: relative;
+  height: 220px;
+  width: 100%;
+}
+
+.score-empty-text {
+  text-align: center;
+  color: var(--text-sub);
+  font-size: 19px;
+  padding: 18px 10px;
+}
+
+.score-exam-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.score-exam-item {
+  width: 100%;
+  text-align: left;
+  background-color: #FFFFFF;
+  border: 2px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  box-shadow: var(--shadow-sm);
+}
+
+.score-exam-item:hover {
+  border-color: var(--dancheong-blue);
+  background-color: var(--dancheong-blue-soft);
+  transform: translateY(-2px);
+}
+
+.score-exam-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 17px;
+  color: var(--text-sub);
+  margin-bottom: 6px;
+}
+
+.score-source-pill {
+  background-color: #F1F5F9;
+  color: #334155;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.score-exam-title {
+  font-family: 'Jua', sans-serif;
+  font-size: 22px;
+  color: var(--text-main);
+}
+
+.score-badge-confirmed {
+  font-family: 'Jua', sans-serif;
+  font-size: 28px;
+  color: var(--dancheong-green);
+  background-color: var(--dancheong-green-soft);
+  border: 2px solid #86EFAC;
+  padding: 6px 16px;
+  border-radius: var(--radius-md);
+  white-space: nowrap;
+}
+
+.score-badge-pending {
+  font-family: 'Jua', sans-serif;
+  font-size: 18px;
+  color: #92400E;
+  background-color: var(--dancheong-yellow-soft);
+  border: 2px solid #FCD34D;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  text-align: right;
+}
+
+/* 시험 상세 보기 */
+.score-detail-header {
+  background-color: #FFFDF9;
+  border: 2px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.score-pending-banner {
+  background-color: var(--dancheong-yellow-soft);
+  border: 2px solid #F59E0B;
+  color: #92400E;
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  font-size: 19px;
+  font-weight: 700;
+  margin-bottom: 18px;
+}
+
+.score-detail-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.score-line-card {
+  background-color: #FFFFFF;
+  border: 2px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+}
+
+.score-line-card.line-correct {
+  background-color: #F0FDF4;
+  border-color: #BBF7D0;
+}
+
+.score-line-card.line-wrong {
+  background-color: #FFFDF9;
+  border-color: #FCA5A5;
+}
+
+.score-line-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.score-line-no {
+  font-family: 'Jua', sans-serif;
+  font-size: 22px;
+  color: var(--dancheong-blue);
+}
+
+.score-line-status-ok {
+  font-family: 'Jua', sans-serif;
+  font-size: 22px;
+  color: var(--dancheong-green);
+}
+
+.score-line-status-no {
+  font-family: 'Jua', sans-serif;
+  font-size: 22px;
+  color: var(--dancheong-red);
+}
+
+.score-compare-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+@media (max-width: 600px) {
+  .score-compare-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.score-compare-box {
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+}
+
+.score-compare-box.answer {
+  background-color: #F0FDF4;
+  border: 2px solid #BBF7D0;
+}
+
+.score-compare-box.mine {
+  background-color: #FFF7ED;
+  border: 2px solid #FED7AA;
+}
+
+.score-compare-label {
+  font-family: 'Jua', sans-serif;
+  font-size: 18px;
+  margin-bottom: 4px;
+  display: block;
+}
+
+.score-compare-text {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--text-main);
+}
+
+.score-line-errors {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #E5D9CB;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.score-error-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #FEF2F2;
+  border: 1px solid #FECACA;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.error-type-tag {
+  display: inline-block;
+  background-color: #E0E7FF;
+  color: #3730A3;
+  border-radius: 12px;
+  font-family: 'Jua', sans-serif;
+  font-size: 16px;
+  padding: 2px 10px;
+}

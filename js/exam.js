@@ -11,6 +11,7 @@ const Exam = {
   
   speechTimer: null,             // 3초 대기 타이머
   isSpeechCancelled: false,      // 음성 취소 플래그
+  submittedUnitMap: new Map(),   // 이미 제출한 단원 맵 (pending/confirmed)
 
   // 1. 시험 모드 시작 진입점
   // mode: "teacher" 또는 "student"
@@ -22,8 +23,50 @@ const Exam = {
     // 문장 데이터 로드 (필요시 Supabase에서 조회)
     await this.ensureSentencesLoaded();
 
+    // 학생 모드일 때는 이미 제출한 단원 확인
+    if (this.mode === "student") {
+      await this.loadSubmittedUnits();
+    } else {
+      this.submittedUnitMap = new Map();
+    }
+
     // 1단계: 단원 선택 화면 열기
     this.renderUnitSelectStep();
+  },
+
+  // 학생이 이미 제출(pending/confirmed)한 단원 목록 조회
+  async loadSubmittedUnits() {
+    this.submittedUnitMap = new Map();
+    const student = (typeof Session !== "undefined" && Session.getStudent) ? Session.getStudent() : null;
+    if (!student || !student.classNo || !student.studentNo || !supabaseClient) return;
+
+    try {
+      const { data, error } = await supabaseClient
+        .from("exam_submissions")
+        .select("semester, unit_no, status, created_at")
+        .eq("class_no", student.classNo)
+        .eq("student_no", student.studentNo)
+        .in("status", ["pending", "confirmed"]);
+
+      if (error) {
+        console.warn("제출 단원 조회 오류:", error);
+        return;
+      }
+      (data || []).forEach(row => {
+        const key = `${row.semester}_${row.unit_no}`;
+        this.submittedUnitMap.set(key, row);
+      });
+    } catch (err) {
+      console.warn("제출 단원 조회 예외:", err);
+    }
+  },
+
+  // 날짜를 '12월 2일' 형태로 변환
+  formatMonthDay(isoStr) {
+    if (!isoStr) return "";
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return "";
+    return `${d.getMonth() + 1}월 ${d.getDate()}일`;
   },
 
   // 2. 전체 문장 데이터 로드
@@ -164,14 +207,28 @@ const Exam = {
         btn.classList.add("special-unit");
       }
 
-      btn.innerHTML = `
-        <span>${unitNo}. ${this.escapeHtml(unitTitle)}</span>
-        <span style="opacity: 0.85;">▶</span>
-      `;
+      const subKey = `${this.currentSemester}_${unitNo}`;
+      const submittedInfo = (this.mode === "student") ? this.submittedUnitMap.get(subKey) : null;
 
-      btn.addEventListener("click", () => {
-        this.selectUnit(this.currentSemester, unitNo, unitTitle);
-      });
+      if (submittedInfo) {
+        const dateLabel = this.formatMonthDay(submittedInfo.created_at);
+        const datePart = dateLabel ? ` (${dateLabel})` : "";
+        btn.classList.add("unit-btn-submitted");
+        btn.disabled = true;
+        btn.innerHTML = `
+          <span>${unitNo}. ${this.escapeHtml(unitTitle)}</span>
+          <span class="unit-submitted-badge">✅ 이미 제출했어요${datePart}</span>
+        `;
+      } else {
+        btn.innerHTML = `
+          <span>${unitNo}. ${this.escapeHtml(unitTitle)}</span>
+          <span style="opacity: 0.85;">▶</span>
+        `;
+
+        btn.addEventListener("click", () => {
+          this.selectUnit(this.currentSemester, unitNo, unitTitle);
+        });
+      }
 
       container.appendChild(btn);
     });
@@ -1016,6 +1073,25 @@ const Exam = {
 
     try {
       // ----------------------------------------------------
+      // 0) 제출 직전 중복 제출 여부 확인
+      // ----------------------------------------------------
+      const { data: existingSubs, error: existErr } = await supabaseClient
+        .from("exam_submissions")
+        .select("id")
+        .eq("class_no", student.classNo)
+        .eq("student_no", student.studentNo)
+        .eq("semester", this.selectedUnit.semester)
+        .eq("unit_no", this.selectedUnit.unit_no)
+        .in("status", ["pending", "confirmed"])
+        .limit(1);
+
+      if (!existErr && existingSubs && existingSubs.length > 0) {
+        alert("이 단원은 이미 제출했어요.");
+        showSubmitFailure("중복 제출", "이 단원은 이미 제출했어요.");
+        return;
+      }
+
+      // ----------------------------------------------------
       // ① exam_submissions 한 줄 저장 (먼저 photo_path 는 비워서 null)
       // ----------------------------------------------------
       const { data: subData, error: subError } = await supabaseClient
@@ -1025,6 +1101,7 @@ const Exam = {
           student_no: student.studentNo,
           semester: this.selectedUnit.semester,
           unit_no: this.selectedUnit.unit_no,
+          source: "photo",
           ai_score: this.currentAiScore,
           photo_path: null, // 비워서 먼저 저장
           status: "pending"
@@ -1032,6 +1109,11 @@ const Exam = {
         .select();
 
       if (subError || !subData || subData.length === 0) {
+        if (subError && (subError.code === "23505" || String(subError.message || "").includes("23505"))) {
+          alert("이 단원은 이미 제출했어요.");
+          showSubmitFailure("중복 제출", "이 단원은 이미 제출했어요.");
+          return;
+        }
         const msg = subError ? subError.message : "반환된 데이터가 없습니다.";
         console.error("1단계 실패 (exam_submissions):", subError);
         showSubmitFailure("1단계: exam_submissions 저장", msg);

@@ -980,4 +980,42 @@ body {
   color: #7E22CE;
 }
 
+.photo-action-group {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
 
+.btn-review-action {
+  background-color: var(--primary-color);
+  color: #FFFFFF;
+  border: none;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-review-action:hover {
+  background-color: var(--primary-hover);
+}
+
+.btn-reopen-exam {
+  background-color: #FFF7ED;
+  color: #C2410C;
+  border: 1px solid #FDBA74;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-reopen-exam:hover {
+  background-color: #FFEDD5;
+  border-color: #F97316;
+}

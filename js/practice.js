@@ -86,6 +86,13 @@ async function initPractice() {
 
   // 내가 자주 틀린 유형 분석 및 추천 카드 로드
   await loadRecommendation();
+
+  // URL에 ?type=맞춤법유형 이 있으면 바로 해당 유형 연습 시작
+  const params = new URLSearchParams(window.location.search);
+  const directType = params.get("type");
+  if (directType && ERROR_HELP_TEXT[directType] && directType !== "기타") {
+    await startPractice({ types: [directType], label: directType });
+  }
 }
 
 
