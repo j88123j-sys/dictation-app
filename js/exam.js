@@ -139,6 +139,7 @@ const Exam = {
       return;
     }
     this.mode = "practice";
+    this.enteredDirectPhoto = false;
     this.practiceAnswerMode = answerMode;
     this.selectedUnit = unitData;
     this.allPracticeSentences = unitSentences.slice().sort((a, b) => a.sentence_no - b.sentence_no);
@@ -167,6 +168,7 @@ const Exam = {
       return;
     }
     this.mode = "student";
+    this.enteredDirectPhoto = false;
     this.selectedUnit = unitData;
     this.unitSentences = unitSentences.slice().sort((a, b) => a.sentence_no - b.sentence_no);
     this.stopSpeech();
@@ -181,6 +183,8 @@ const Exam = {
       return;
     }
     this.mode = "student";
+    this.enteredDirectPhoto = true;
+    this.currentStep = "photoDirect";
     this.selectedUnit = unitData;
     this.unitSentences = unitSentences.slice().sort((a, b) => a.sentence_no - b.sentence_no);
     this.stopSpeech();
@@ -210,19 +214,59 @@ const Exam = {
     this.openPhotoCapture();
   },
 
-  // 공통 상단 바 렌더링 (학생/연습 모드에서는 항상 [🏠 학생 메뉴로] 버튼 포함)
-  renderExamTopbar(titleHtml, includeFullscreen = false) {
-    const showHomeBtn = this.mode === "student" || this.mode === "practice";
+  // 공통 상단 바 렌더링 (왼쪽 위: ← 뒤로, 오른쪽 위: 🏠 처음으로)
+  renderExamTopbar(titleHtml, includeFullscreen = false, showBack = true) {
+    const homeOnclick = this.mode === "teacher" ? "Exam.closeOverlay()" : "Exam.goToStudentMenu()";
     return `
+      <div class="app-top-nav">
+        ${showBack ? `<button class="btn-top-back" onclick="Exam.handleTopBack()">← 뒤로</button>` : ""}
+        <button class="btn-top-home" onclick="${homeOnclick}">🏠 처음으로</button>
+      </div>
       <div class="exam-topbar">
         <div class="exam-unit-title">${titleHtml}</div>
+        ${includeFullscreen ? `
         <div class="exam-top-actions">
-          ${includeFullscreen ? `<button class="btn-exam-fullscreen" onclick="Exam.toggleFullscreen()">🖥️ 전체 화면</button>` : ""}
-          ${showHomeBtn ? `<button class="btn-nav-home" onclick="Exam.goToStudentMenu()">🏠 학생 메뉴로</button>` : ""}
-          <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 닫기</button>
-        </div>
+          <button class="btn-exam-fullscreen" onclick="Exam.toggleFullscreen()">🖥️ 전체 화면</button>
+        </div>` : ""}
       </div>
     `;
+  },
+
+  // 상단 [← 뒤로] 동작 처리
+  handleTopBack() {
+    this.stopSpeech();
+    if (this.currentStep === "finished") {
+      this.currentIndex = Math.max(0, this.unitSentences.length - 1);
+      this.renderExamPlayStep();
+      return;
+    }
+    if (this.currentStep === "photoPreview" || this.currentStep === "photoRetry") {
+      if (this.enteredDirectPhoto) {
+        this.closeOverlay();
+      } else {
+        this.renderFinishedStep();
+      }
+      return;
+    }
+    if (this.currentStep === "play") {
+      if (this.mode === "teacher") {
+        this.renderUnitSelectStep();
+      } else if (this.mode === "practice" && this.practiceAnswerMode === "typed") {
+        this.closeOverlay();
+      } else {
+        this.renderPromiseStep();
+      }
+      return;
+    }
+    if (this.currentStep === "promise") {
+      if (this.mode === "practice") {
+        this.closeOverlay();
+      } else {
+        this.renderUnitSelectStep();
+      }
+      return;
+    }
+    this.closeOverlay();
   },
 
   // 전체 화면 토글
@@ -240,6 +284,8 @@ const Exam = {
 
   // 4. 1단계: 학기 및 단원 선택 화면
   renderUnitSelectStep() {
+    this.enteredDirectPhoto = false;
+    this.currentStep = "unitSelect";
     const isTeacher = this.mode === "teacher";
     const headerTitle = isTeacher ? "📢 교실 받아쓰기 시험 진행" : "📝 혼자 받아쓰기 시험 보기";
     const descText = "시험 볼 단원을 선택해 주세요.";
@@ -371,6 +417,7 @@ const Exam = {
 
   // 5. 2단계: "공책에 쓰는 약속" 카드 (학생 시험 & 연습 사진 모드)
   renderPromiseStep() {
+    this.currentStep = "promise";
     const isPractice = this.mode === "practice";
     const startLabel = isPractice ? "🤙 확인했어요! 연습 시작" : "🤙 약속 확인했어요! 시험 시작";
     const rule1 = (isPractice && this.isRetryRound)
@@ -428,6 +475,7 @@ const Exam = {
   // 6. 3단계: 시험 문제 진행 화면 (1~10번 문장, 문장 글자 절대 미표시)
   renderExamPlayStep() {
     this.stopSpeech();
+    this.currentStep = "play";
     const sentenceObj = this.unitSentences[this.currentIndex];
     const sentenceNo = sentenceObj ? sentenceObj.sentence_no : (this.currentIndex + 1);
     const isFirst = this.currentIndex === 0;
@@ -505,8 +553,8 @@ const Exam = {
             <button id="btn-exam-speak" class="btn-exam-speak" title="두 번 연속 읽어 줍니다">
               <span>🔊 불러 주기 (2번 연속)</span>
             </button>
-            <button id="btn-exam-repeat" class="btn-exam-repeat" title="한 번 더 읽기">
-              <span>🔁 한 번 더</span>
+            <button id="btn-exam-repeat" class="btn-exam-repeat ${isPractice ? "btn-exam-repeat-lg" : ""}" title="다시 듣기">
+              <span>🔁 다시 듣기</span>
             </button>
             <button id="btn-exam-slow" class="btn-exam-slow" title="천천히 읽기">
               <span>🐢 천천히</span>
@@ -663,6 +711,7 @@ const Exam = {
   // 8. 4단계: 10번 이후 시험 완료 화면
   renderFinishedStep() {
     this.stopSpeech();
+    this.currentStep = "finished";
     const isTeacher = this.mode === "teacher";
 
     if (isTeacher) {
@@ -845,6 +894,7 @@ const Exam = {
 
   // 3) 찍은 사진 미리보기 화면 ([이 사진으로 보내기] [다시 찍기])
   renderPhotoPreviewStep(imageDataUrl) {
+    this.currentStep = "photoPreview";
     this.overlayEl.innerHTML = `
       <div class="exam-container">
         <!-- 상단 헤더 바 -->
@@ -982,6 +1032,7 @@ const Exam = {
 
   // 4-1) AI 바쁨 / 오류 시 재시도 화면 (사진 보존, 버튼 다시 활성화)
   renderPhotoRetryStep(imageDataUrl) {
+    this.currentStep = "photoRetry";
     this.overlayEl.innerHTML = `
       <div class="exam-container">
         ${this.renderExamTopbar("🤖 AI 글씨 읽기 안내")}
@@ -1551,6 +1602,7 @@ const Exam = {
 
   // 연습 채점 결과 화면 렌더링
   renderPracticeResultStep(imageDataUrl = null) {
+    this.currentStep = "practiceResult";
     if (imageDataUrl !== undefined) {
       this.currentPracticePhotoUrl = imageDataUrl;
     }
@@ -1613,6 +1665,14 @@ const Exam = {
           ? r.errorList.map(err => `<span class="error-type-tag">${this.escapeHtml(err.error_type || "기타")}</span>`).join(" ")
           : `<span class="error-type-tag">기타</span>`;
 
+        const wordDiffsHtml = (r.errorList && r.errorList.length > 0)
+          ? r.errorList.map(err => {
+              const ww = err.written_word ? this.escapeHtml(err.written_word) : "(빠짐)";
+              const cw = err.correct_word ? this.escapeHtml(err.correct_word) : "(없음)";
+              return `<span class="word-diff-chip"><span class="word-diff-wrong">${ww}</span> <span class="word-diff-arrow">➔</span> <span class="word-diff-correct">${cw}</span></span>`;
+            }).join(" ")
+          : "";
+
         bodyHtml = `
           <div class="practice-line-row">
             <span class="practice-line-label answer">바른 문장</span>
@@ -1622,6 +1682,12 @@ const Exam = {
             <span class="practice-line-label mine">내가 쓴 문장</span>
             <span class="practice-line-sentence" style="color:#9A3412;">${this.escapeHtml(r.writtenText || "(적지 않았어요)")}</span>
           </div>
+          ${wordDiffsHtml ? `
+            <div class="practice-line-diffs">
+              <span style="font-size:16px; font-weight:700; color:var(--text-sub);">틀린 단어 ➔ 정답:</span>
+              ${wordDiffsHtml}
+            </div>
+          ` : ""}
           <div class="practice-line-tags">
             <span style="font-size:16px; font-weight:700; color:var(--text-sub);">틀린 유형:</span>
             ${typeTags}

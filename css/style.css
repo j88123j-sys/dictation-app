@@ -1709,6 +1709,19 @@ header.app-header .cheer-text {
   transform: translateY(-2px);
 }
 
+.btn-exam-repeat-lg {
+  background-color: var(--dancheong-blue-soft);
+  border-width: 3px;
+  font-size: clamp(24px, 3.8vw, 34px);
+  padding: 20px 38px;
+  min-height: 68px;
+  box-shadow: 0 4px 12px rgba(46, 89, 138, 0.2);
+}
+
+.btn-exam-repeat-lg:hover {
+  background-color: #DCE9F8;
+}
+
 .btn-exam-slow {
   background-color: #FFFFFF;
   color: var(--dancheong-green);
@@ -3300,4 +3313,57 @@ button,
     font-size: 20px;
   }
 }
+
+/* 채점 후 틀린 단어 바로 옆 정답 표시 칩 */
+.practice-line-diffs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background-color: #FFFBEB;
+  border: 1.5px solid #FDE68A;
+  border-radius: 12px;
+}
+
+.word-diff-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 4px 10px;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.word-diff-wrong {
+  color: #DC2626;
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.word-diff-arrow {
+  color: #64748B;
+  font-size: 18px;
+}
+
+.word-diff-correct {
+  color: #15803D;
+  background-color: #DCFCE7;
+  padding: 1px 7px;
+  border-radius: 6px;
+}
+
+.word-diff-type {
+  font-family: 'Jua', sans-serif;
+  font-size: 14px;
+  color: #9A3412;
+  font-weight: 400;
+}
+
 

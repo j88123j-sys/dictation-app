@@ -18,12 +18,17 @@
       <p class="cheer-text">기초부터 차근차근, 실력을 키워봐요</p>
     </header>
 
-    <!-- 학생 상단 바 & 메뉴로 가기 버튼 -->
+    <!-- 공통 상단 이동 바 -->
+    <div class="app-top-nav">
+      <button id="btn-practice-back" class="btn-top-back hidden">← 뒤로</button>
+      <button id="btn-practice-home" class="btn-top-home">🏠 처음으로</button>
+    </div>
+
+    <!-- 학생 상단 바 -->
     <div id="student-bar" class="student-nav-bar">
       <div class="student-nav-badge">
         <span>🏫 4학년 <span id="span-class-no">1</span>반 <span id="span-student-no">1</span>번</span>
       </div>
-      <a href="student.html?view=menu" class="btn-nav-home">🏠 학생 메뉴로</a>
     </div>
 
     <!-- 혼자 연습 안내 배너 -->
@@ -160,10 +165,10 @@
       <div class="practice-audio-area">
         <div class="audio-btn-row">
           <button id="btn-audio-play" class="btn-audio-listen">
-            <span>🔊 [들어 보기]</span>
+            <span>🔁 다시 듣기</span>
           </button>
           <button id="btn-audio-slow" class="btn-audio-slow">
-            <span>🐢 [천천히 다시]</span>
+            <span>🐢 천천히</span>
           </button>
         </div>
         <p class="speech-hint-text">

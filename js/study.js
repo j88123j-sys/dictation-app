@@ -7,8 +7,10 @@ let selectedUnit = null;            // { semester, unit_no, unit_title, sentence
 let frequentWrongWords = new Set(); // 우리 반이 자주 틀린 낱말 모음
 let currentPlayingUnitNo = null;    // 현재 전체 듣기 중인 단원 번호
 let currentPlayingTimeout = null;   // 전체 듣기 2초 딜레이 타이머
+let currentStudyView = "unitList";  // "unitList" | "unitMode" | "singleUnitStudy" | "answerMode"
 
 // DOM 요소
+const btnStudyBack = document.getElementById("btn-study-back");
 const tabSem1 = document.getElementById("study-tab-sem1");
 const tabSem2 = document.getElementById("study-tab-sem2");
 const semesterTabsWrap = document.getElementById("study-semester-tabs");
@@ -29,8 +31,37 @@ async function initStudy() {
     entryMode = modeParam;
   }
   setupTabs();
+  if (btnStudyBack) {
+    btnStudyBack.addEventListener("click", handleStudyBackClick);
+  }
   await loadFrequentWrongWords();
   await loadSentences();
+}
+
+function setStudyView(view) {
+  currentStudyView = view;
+  if (btnStudyBack) {
+    btnStudyBack.classList.toggle("hidden", view === "unitList");
+  }
+}
+
+function handleStudyBackClick() {
+  stopCurrentSpeech();
+  if (currentStudyView === "answerMode") {
+    if (entryMode === "practice") {
+      renderUnitSelectList();
+    } else {
+      renderUnitModeChoice();
+    }
+  } else if (currentStudyView === "singleUnitStudy") {
+    if (entryMode === "study") {
+      renderUnitSelectList();
+    } else {
+      renderUnitModeChoice();
+    }
+  } else if (currentStudyView === "unitMode") {
+    renderUnitSelectList();
+  }
 }
 
 // 우리 반 오답 낱말 조회 (class_no 기준)
@@ -113,6 +144,7 @@ function setupTabs() {
 // 1단계: 단원 고르기 화면
 function renderUnitSelectList() {
   stopCurrentSpeech();
+  setStudyView("unitList");
   selectedUnit = null;
 
   if (semesterTabsWrap) semesterTabsWrap.classList.remove("hidden");
@@ -184,6 +216,7 @@ function renderUnitModeChoice() {
     return;
   }
   stopCurrentSpeech();
+  setStudyView("unitMode");
 
   if (semesterTabsWrap) semesterTabsWrap.classList.add("hidden");
   if (yellowNotice) yellowNotice.classList.add("hidden");
@@ -235,6 +268,7 @@ function renderSingleUnitStudyCard() {
     return;
   }
   stopCurrentSpeech();
+  setStudyView("singleUnitStudy");
 
   if (semesterTabsWrap) semesterTabsWrap.classList.add("hidden");
   if (yellowNotice) yellowNotice.classList.remove("hidden");
@@ -310,6 +344,7 @@ function renderAnswerModeChoice() {
     return;
   }
   stopCurrentSpeech();
+  setStudyView("answerMode");
 
   if (semesterTabsWrap) semesterTabsWrap.classList.add("hidden");
   if (yellowNotice) yellowNotice.classList.add("hidden");

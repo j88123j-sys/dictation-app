@@ -30,8 +30,11 @@ let photoResultsSaved = false;   // practice_results 중복 저장 방지 플래
 let currentPhotoDataUrl = null;  // 찍은 공책 사진 DataURL
 
 // DOM 요소 모음
+const btnPracticeBack = document.getElementById("btn-practice-back");
+const btnPracticeHome = document.getElementById("btn-practice-home");
 const spanClassNo = document.getElementById("span-class-no");
 const spanStudentNo = document.getElementById("span-student-no");
+let currentPracticeView = "start"; // "start" | "answerMode" | "play" | "photoPlay" | "result"
 
 // 섹션
 const sectionStart = document.getElementById("section-start");
@@ -103,6 +106,7 @@ async function initPractice() {
 
   // 이벤트 바인딩
   setupEvents();
+  setPracticeView("start");
 
   // 내가 자주 틀린 유형 분석 및 추천 카드 로드
   await loadRecommendation();
@@ -192,6 +196,34 @@ function showFallbackRecommendation() {
   };
 }
 
+function setPracticeView(view) {
+  currentPracticeView = view;
+  if (btnPracticeBack) {
+    btnPracticeBack.classList.toggle("hidden", view === "start");
+  }
+}
+
+function handlePracticeBackClick() {
+  Speak.stop();
+  if (currentPracticeView === "answerMode") {
+    sectionAnswerMode.classList.add("hidden");
+    sectionStart.classList.remove("hidden");
+    setPracticeView("start");
+  } else if (currentPracticeView === "play" || currentPracticeView === "photoPlay" || currentPracticeView === "result") {
+    sectionPlay.classList.add("hidden");
+    sectionPhotoPlay.classList.add("hidden");
+    sectionResult.classList.add("hidden");
+    if (pendingMode) {
+      sectionAnswerMode.classList.remove("hidden");
+      setPracticeView("answerMode");
+    } else {
+      sectionStart.classList.remove("hidden");
+      setPracticeView("start");
+    }
+  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
 // 유형 선택 후 답하는 방법 고르기 화면 표시
 function selectPracticeMode(mode) {
   Speak.stop();
@@ -204,6 +236,7 @@ function selectPracticeMode(mode) {
   sectionPhotoPlay.classList.add("hidden");
   sectionResult.classList.add("hidden");
   sectionAnswerMode.classList.remove("hidden");
+  setPracticeView("answerMode");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -276,10 +309,12 @@ async function startPractice(mode, answerMode = "typed") {
     if (currentAnswerMode === "photo") {
       sectionPlay.classList.add("hidden");
       sectionPhotoPlay.classList.remove("hidden");
+      setPracticeView("photoPlay");
       renderPhotoPlayQuestion();
     } else {
       sectionPhotoPlay.classList.add("hidden");
       sectionPlay.classList.remove("hidden");
+      setPracticeView("play");
       renderQuestion();
     }
 
@@ -513,6 +548,14 @@ async function handleSubmitAnswer() {
       helpTexts.push(`<strong>[${escapeHtml(problem.errorType)}]</strong> ${ERROR_HELP_TEXT[problem.errorType] || ""}`);
     }
 
+    const diffChipsHtml = (errorList && errorList.length > 0)
+      ? errorList.map(err => {
+          const ww = err.written_word ? escapeHtml(err.written_word) : "(빠짐)";
+          const cw = err.correct_word ? escapeHtml(err.correct_word) : "(없음)";
+          return `<span class="word-diff-chip"><span class="word-diff-wrong">${ww}</span> <span class="word-diff-arrow">➔</span> <span class="word-diff-correct">${cw}</span></span>`;
+        }).join(" ")
+      : "";
+
     playFeedbackBox.className = "practice-feedback feedback-wrong-detail";
     playFeedbackBox.innerHTML = `
       <div style="font-family:'Jua',sans-serif; font-size:22px; margin-bottom:10px;">
@@ -524,6 +567,12 @@ async function handleSubmitAnswer() {
       <div style="font-size:20px; color:#6B7280; margin-bottom:12px;">
         내가 쓴 표기: ${displayWritten}
       </div>
+      ${diffChipsHtml ? `
+        <div class="practice-line-diffs" style="margin-bottom:12px;">
+          <span style="font-size:16px; font-weight:700; color:var(--text-sub);">틀린 낱말 ➔ 정답:</span>
+          ${diffChipsHtml}
+        </div>
+      ` : ""}
       <div style="background:#FFFFFF; border:1px solid #FECACA; border-radius:8px; padding:10px 14px; font-size:18px; color:#991B1B;">
         ${helpTexts.join("<br>")}
       </div>
@@ -590,7 +639,7 @@ function renderPhotoPlayQuestion() {
       <div class="practice-audio-area" style="margin-bottom: 16px;">
         <div class="audio-btn-row">
           <button id="btn-photo-audio-play" class="btn-audio-listen">
-            <span>🔊 들어 보기</span>
+            <span>🔁 다시 듣기</span>
           </button>
           <button id="btn-photo-audio-slow" class="btn-audio-slow">
             <span>🐢 천천히</span>
@@ -976,6 +1025,7 @@ async function recordPracticeResult(resultData) {
 // ==========================================
 function showResultSection() {
   Speak.stop();
+  setPracticeView("result");
 
   sectionPlay.classList.add("hidden");
   sectionPhotoPlay.classList.add("hidden");
@@ -1028,6 +1078,7 @@ function showResultSection() {
 // 사진 모드 전용 결과 화면 (지금의 한 판 끝 화면 + 줄마다 [🙋 AI가 잘못 읽었어요])
 function showPhotoResultSection() {
   Speak.stop();
+  setPracticeView("result");
 
   sectionPlay.classList.add("hidden");
   sectionPhotoPlay.classList.add("hidden");
@@ -1105,6 +1156,14 @@ function showPhotoResultSection() {
         ? r.errorList.map(err => `<span class="error-type-tag">${escapeHtml(err.error_type || r.problem.errorType)}</span>`).join(" ")
         : `<span class="error-type-tag">${escapeHtml(r.problem.errorType)}</span>`;
 
+      const wordDiffsHtml = (r.errorList && r.errorList.length > 0)
+        ? r.errorList.map(err => {
+            const ww = err.written_word ? escapeHtml(err.written_word) : "(빠짐)";
+            const cw = err.correct_word ? escapeHtml(err.correct_word) : "(없음)";
+            return `<span class="word-diff-chip"><span class="word-diff-wrong">${ww}</span> <span class="word-diff-arrow">➔</span> <span class="word-diff-correct">${cw}</span></span>`;
+          }).join(" ")
+        : "";
+
       bodyHtml = `
         <div class="practice-line-row">
           <span class="practice-line-label answer">바른 표기</span>
@@ -1114,6 +1173,12 @@ function showPhotoResultSection() {
           <span class="practice-line-label mine">AI가 읽은 글자</span>
           <span class="practice-line-sentence" style="color:#9A3412;">${escapeHtml(r.written || "(적지 않았어요)")}</span>
         </div>
+        ${wordDiffsHtml ? `
+          <div class="practice-line-diffs">
+            <span style="font-size:16px; font-weight:700; color:var(--text-sub);">틀린 낱말 ➔ 정답:</span>
+            ${wordDiffsHtml}
+          </div>
+        ` : ""}
         <div class="practice-line-tags">
           ${errorTags}
         </div>
@@ -1175,12 +1240,24 @@ function setupEvents() {
     });
   });
 
+  // 상단 이동 바 (← 뒤로 / 🏠 처음으로)
+  if (btnPracticeBack) {
+    btnPracticeBack.addEventListener("click", handlePracticeBackClick);
+  }
+  if (btnPracticeHome) {
+    btnPracticeHome.addEventListener("click", () => {
+      Speak.stop();
+      window.location.href = "student.html?view=menu";
+    });
+  }
+
   // 유형 다시 고르기
   if (btnBackToTypes) {
     btnBackToTypes.addEventListener("click", () => {
       Speak.stop();
       sectionAnswerMode.classList.add("hidden");
       sectionStart.classList.remove("hidden");
+      setPracticeView("start");
     });
   }
 
@@ -1260,6 +1337,7 @@ function setupEvents() {
     sectionResult.classList.add("hidden");
     sectionPhotoPlay.classList.add("hidden");
     sectionPlay.classList.remove("hidden");
+    setPracticeView("play");
 
     renderQuestion();
   });
