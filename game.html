@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>맞춤법 산성비</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<!-- 앱 연결용 스크립트(supabase, config.js, session.js, js/game-link.js)는 이 줄 아래에 넣어요 -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/config.js"></script>
+<script src="js/session.js"></script>
+<script src="js/game-link.js"></script>
+<style>
+  :root{
+    --hanji:#FBF7EE; --hanji-2:#F3ECDD; --ink:#2B2A26; --ink-2:#6B6559; --line:#E3D9C4;
+    --green:#2F9E6B; --green-d:#1F7A50; --green-2:#E3F5EC; --green-ink:#1E5A40;
+    --rain:#EAF5FF; --rain-line:#86BDF0; --rain-ink:#1C3D66;
+    --key:#FFE58F; --red:#E0564A; --pink:#FF8FB1; --gold:#F5B82E; --purple:#9B7BE8;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--hanji);color:var(--ink);
+    font-family:'Noto Sans KR',sans-serif;word-break:keep-all;overflow-wrap:break-word}
+  button{font-family:inherit;cursor:pointer}
+
+  /* 상단 바 */
+  .topbar{height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;
+    background:var(--hanji);border-bottom:1px solid var(--line);position:relative;z-index:5}
+  .topbar h1{margin:0;font-family:'Jua';font-weight:400;font-size:24px;position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+  .btn-top-back,.btn-top-home{min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);
+    background:#fff;color:var(--ink);font-size:16px;font-weight:700;display:inline-flex;align-items:center;gap:4px;text-decoration:none}
+
+  .screen{display:none}
+  .screen.on{display:block}
+
+  /* ---------- 시작 화면 ---------- */
+  #start{max-width:560px;margin:0 auto;padding:18px 16px 40px;text-align:center}
+  .title-art{position:relative;height:150px;margin:0 auto 4px;max-width:360px}
+  .title-art img{position:absolute;z-index:1;left:50%;bottom:0;width:120px;height:120px;object-fit:contain;transform:translateX(-50%);animation:bob 2.4s ease-in-out infinite}
+  .title-art .fd{position:absolute;font-size:30px;animation:fall 2.6s linear infinite;opacity:0}
+  @keyframes bob{50%{transform:translate(-50%,-8px)}}
+  @keyframes fall{0%{transform:translateY(-10px);opacity:0}15%{opacity:1}100%{transform:translateY(130px);opacity:0}}
+  .big-title{font-family:'Jua';font-size:40px;margin:0;color:var(--rain-ink);letter-spacing:1px}
+  .big-title span{display:inline-block;animation:wave 2s ease-in-out infinite}
+  @keyframes wave{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  .sub{font-size:17px;color:var(--ink-2);margin:6px 0 14px;line-height:1.5}
+  .rule-strip{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+  .rule-strip span{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:8px 14px;font-size:15px;font-weight:700}
+  .btn-start{width:100%;min-height:84px;border:none;border-radius:24px;color:#fff;font-family:'Jua';font-size:34px;
+    background:linear-gradient(135deg,#3BB27A,#2F9E6B 50%,#25865A);box-shadow:0 6px 0 var(--green-d),0 10px 24px rgba(47,158,107,.35);
+    animation:pulse 1.6s ease-in-out infinite;position:relative;overflow:hidden}
+  .btn-start::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);animation:shine 2.8s ease-in-out infinite}
+  .btn-start:active{transform:translateY(4px);box-shadow:0 2px 0 var(--green-d)}
+  @keyframes pulse{50%{transform:scale(1.03)}}
+  @keyframes shine{0%,60%{left:-60%}100%{left:130%}}
+
+  .rank{background:#fff;border:2px solid #F3DFA2;border-radius:20px;padding:14px 16px;margin-top:22px;text-align:left}
+  .rank h3{font-family:'Jua';font-weight:400;font-size:22px;margin:0 0 8px;text-align:center}
+  .rank h3 small{display:block;font-family:'Noto Sans KR';font-size:13px;color:var(--ink-2);margin-top:2px}
+  .rk{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;font-size:17px}
+  .rk + .rk{margin-top:4px}
+  .rk .md{width:34px;text-align:center;font-size:24px;font-family:'Jua'}
+  .rk .nm{flex:1;font-weight:700}
+  .rk .sc{font-family:'Jua';font-size:21px;color:var(--rain-ink)}
+  .rk.me{background:#FFF6D6;outline:2px solid var(--gold)}
+  .rk.r1{background:linear-gradient(90deg,#FFF3C4,#fff)}
+  .rank .mine{margin-top:10px;text-align:center;font-size:15px;color:var(--ink-2)}
+  .rank .empty{text-align:center;color:var(--ink-2);font-size:15px;padding:6px 0}
+
+  /* ---------- 게임 화면 ---------- */
+  #play{height:calc(100dvh - 60px);min-height:480px;display:none;flex-direction:column}
+  #play.on{display:flex}
+  .hud{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--hanji);border-bottom:1px solid var(--line)}
+  .score{font-family:'Jua';font-size:28px;min-width:96px}
+  .score small{font-size:15px;color:var(--ink-2);margin-right:4px}
+  .score.bump{animation:bump .25s}
+  @keyframes bump{50%{transform:scale(1.25);color:var(--green)}}
+  .prog{flex:1;min-width:60px}
+  .prog .bar{height:14px;border-radius:99px;background:var(--hanji-2);overflow:hidden;border:1px solid var(--line)}
+  .prog .bar i{display:block;height:100%;width:0;border-radius:99px;transition:width .3s;
+    background:repeating-linear-gradient(45deg,#7FC4F5 0 10px,#5AAEEB 10px 20px);background-size:28px 28px;animation:stripe 1s linear infinite}
+  @keyframes stripe{to{background-position:28px 0}}
+  .prog .t{font-size:13px;color:var(--ink-2);text-align:center;margin-top:2px}
+  .hbtn{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:20px;flex:none}
+
+  .field{position:relative;flex:1;overflow:hidden;background:linear-gradient(180deg,#CFE6F7 0%,#EAF4FB 65%,#F6FAFC 100%);
+    touch-action:manipulation;user-select:none;-webkit-user-select:none}
+  .field.shake{animation:fshake .35s}
+  @keyframes fshake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+  .fever-bg{position:absolute;inset:0;opacity:0;transition:opacity .4s;pointer-events:none;
+    background:linear-gradient(120deg,#FFD6E7,#FFF1C2,#D6F5E3,#D6E9FF,#E9DDFF,#FFD6E7);background-size:400% 400%;animation:rainbow 4s linear infinite}
+  .field.fever .fever-bg{opacity:.9}
+  @keyframes rainbow{0%{background-position:0 50%}100%{background-position:100% 50%}}
+  .flash{position:absolute;inset:0;background:rgba(224,86,74,.22);opacity:0;pointer-events:none;z-index:5}
+  .flash.on{animation:flash .4s}
+  @keyframes flash{30%{opacity:1}}
+  .clouds{position:absolute;left:0;right:0;top:-6px;height:70px;pointer-events:none;z-index:1}
+  .cloud{position:absolute;top:0;width:180px;height:64px;animation:drift 26s ease-in-out infinite}
+  .cloud:nth-child(2){left:38%;top:-10px;width:220px;animation-duration:34s;animation-delay:-12s}
+  .cloud:nth-child(3){left:72%;width:160px;animation-duration:30s;animation-delay:-6s}
+  @keyframes drift{50%{transform:translateX(40px)}}
+  .streaks{position:absolute;inset:0;pointer-events:none;opacity:.3;
+    background-image:repeating-linear-gradient(105deg,transparent 0 38px,rgba(110,160,210,.4) 38px 39px,transparent 39px 90px)}
+
+  .drop{position:absolute;top:0;left:0;z-index:2;padding:0;border:none;background:none;will-change:transform}
+  .drop .body{position:relative;display:block;border:2.5px solid var(--rain-line);background:var(--rain);color:var(--rain-ink);
+    border-radius:20px;padding:12px 12px 11px;font-size:19px;font-weight:700;line-height:1.38;text-align:center;
+    box-shadow:0 4px 0 rgba(80,150,215,.28);animation:sway 2.2s ease-in-out infinite}
+  .drop:nth-child(2n) .body{animation-delay:-1.1s}
+  @keyframes sway{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(2.5deg)}}
+  .drop .body::before{content:"";position:absolute;left:50%;top:-8px;width:18px;height:18px;background:var(--rain);
+    border:2.5px solid var(--rain-line);border-radius:0 50% 50% 50%;transform:translateX(-50%) rotate(45deg);clip-path:polygon(0 0,100% 0,0 100%)}
+  .drop .body::after{content:"";position:absolute;left:12px;top:7px;width:14px;height:7px;border-radius:50%;background:rgba(255,255,255,.9);transform:rotate(-20deg)}
+  .drop .key{background:var(--key);border-radius:4px;padding:1px 0;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+  .drop.safe .body,.drop.safe .body::before{border-color:#8ACFA8;background:#EEF9F2}
+  .drop.nope .body{animation:nope .45s}
+  @keyframes nope{20%{transform:translateX(-9px) rotate(-4deg)}40%{transform:translateX(9px) rotate(4deg)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+  .drop.pop{transition:transform .2s ease-out,opacity .2s;opacity:0}
+
+  .fx{position:absolute;pointer-events:none;z-index:4}
+  .p-emo{font-size:22px;animation:emo .8s ease-out forwards}
+  @keyframes emo{0%{transform:translate(-50%,-50%) scale(.4) rotate(0)}30%{transform:translate(calc(-50% + var(--dx)*.6),calc(-50% + var(--dy)*.6)) scale(1.2) rotate(90deg)}
+    100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy) + 30px)) scale(.6) rotate(200deg);opacity:0}}
+  .p-ring{width:20px;height:20px;border-radius:50%;border:5px solid var(--gold);transform:translate(-50%,-50%);animation:ring .45s ease-out forwards}
+  @keyframes ring{to{transform:translate(-50%,-50%) scale(6);opacity:0;border-width:1px}}
+  .p-float{font-family:'Jua';font-size:28px;white-space:nowrap;-webkit-text-stroke:5px #fff;paint-order:stroke fill;animation:pfloat .9s ease-out forwards}
+  @keyframes pfloat{0%{transform:translate(-50%,0) scale(.6)}25%{transform:translate(-50%,-14px) scale(1.25)}100%{transform:translate(-50%,-56px) scale(1);opacity:0}}
+  .p-puddle{height:14px;border-radius:50%;background:rgba(120,110,95,.35);animation:puddle 1.2s ease-out forwards}
+  @keyframes puddle{0%{transform:scaleX(.3)}100%{transform:scaleX(1.25);opacity:0}}
+
+  .banner{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:5;pointer-events:none;text-align:center;white-space:nowrap;
+    font-family:'Jua';font-size:46px;color:#fff;-webkit-text-stroke:8px var(--purple);paint-order:stroke fill;opacity:0}
+  .banner small{display:block;font-size:22px;-webkit-text-stroke:6px var(--purple)}
+  .banner.on{animation:banner 1.3s ease-out forwards}
+  @keyframes banner{0%{transform:translate(-50%,-50%) scale(.2) rotate(-12deg);opacity:0}20%{transform:translate(-50%,-50%) scale(1.15) rotate(3deg);opacity:1}
+    35%{transform:translate(-50%,-50%) scale(1) rotate(0)}80%{opacity:1}100%{transform:translate(-50%,-70%) scale(1);opacity:0}}
+  .fever-tag{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:4;font-family:'Jua';font-size:20px;color:#fff;
+    background:linear-gradient(90deg,#FF8FB1,#F5B82E,#5BC98A,#5AAEEB,#9B7BE8);padding:4px 16px;border-radius:99px;display:none;
+    box-shadow:0 3px 0 rgba(0,0,0,.12);animation:wave 1s ease-in-out infinite;white-space:nowrap}
+  .field.fever .fever-tag{display:block}
+
+  .ground{position:absolute;left:0;right:0;bottom:0;height:78px;z-index:3;pointer-events:none}
+  .ground .grass{position:absolute;left:0;right:0;top:0;height:20px;background:#A8DA88;border-top:3px solid #84C460}
+  .ground .soil{position:absolute;left:0;right:0;top:20px;bottom:0;background:#DDBF8F;
+    background-image:radial-gradient(#CBA978 2px,transparent 2.5px);background-size:22px 18px}
+  .flowers{position:absolute;left:0;right:0;top:-18px;height:30px}
+  .flower{position:absolute;bottom:0;font-size:24px;transform-origin:50% 100%;animation:bloom .5s cubic-bezier(.3,1.8,.5,1) forwards}
+  @keyframes bloom{0%{transform:scale(0)}100%{transform:scale(1)}}
+  .sprouts{position:absolute;left:0;right:0;top:-46px;display:flex;justify-content:center;gap:18%}
+  .sprout{width:52px;height:64px;transform-origin:50% 100%;transition:transform .5s,filter .5s;animation:happy 1.8s ease-in-out infinite}
+  .sprout:nth-child(2){animation-delay:-.6s}.sprout:nth-child(3){animation-delay:-1.2s}
+  @keyframes happy{50%{transform:rotate(4deg) translateY(-2px)}}
+  .sprout .sad{display:none}
+  .sprout.dead{animation:none;transform:rotate(16deg) scale(.82);filter:grayscale(1) sepia(.5) brightness(.85)}
+  .sprout.dead .smile{display:none}.sprout.dead .sad{display:inline}
+  .buddy{position:absolute;left:6px;bottom:52px;width:66px;height:66px;object-fit:contain;z-index:3;pointer-events:none;transition:transform .2s}
+  .buddy.jump{animation:jump .45s}
+  @keyframes jump{40%{transform:translateY(-22px) rotate(-6deg)}}
+
+  .toast{position:absolute;left:50%;bottom:96px;transform:translate(-50%,12px);z-index:4;background:#fff;border:2.5px solid var(--line);
+    border-radius:18px;padding:10px 16px;min-width:220px;max-width:92%;text-align:center;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .toast.good{border-color:#9ED9B8}.toast.bad{border-color:#F2B3AC}
+  .toast .fix{font-size:22px;font-weight:900}
+  .toast .fix s{color:var(--red);text-decoration-thickness:3px}
+  .toast .fix b{color:var(--green)}
+  .toast .msg{font-size:15px;color:var(--ink-2);margin-top:2px}
+  .tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--hanji-2);color:var(--ink-2);margin-left:6px;vertical-align:2px}
+
+  .overlay{position:absolute;inset:0;z-index:6;background:rgba(43,42,38,.45);display:none;align-items:center;justify-content:center;padding:20px}
+  .overlay.on{display:flex}
+  .card{background:var(--hanji);border-radius:22px;padding:24px 20px;width:100%;max-width:360px;text-align:center;border:2px solid var(--line)}
+  .card h3{font-family:'Jua';font-weight:400;font-size:28px;margin:0 0 6px}
+  .card p{margin:0 0 16px;color:var(--ink-2);font-size:16px;line-height:1.5}
+  .btn-go{width:100%;min-height:68px;border:none;border-radius:20px;background:var(--green);color:#fff;font-family:'Jua';font-size:26px;box-shadow:0 5px 0 var(--green-d)}
+  .btn-go:active{transform:translateY(3px);box-shadow:0 2px 0 var(--green-d)}
+  .btn-line{width:100%;min-height:56px;border-radius:16px;border:2px solid var(--line);background:#fff;font-family:'Jua';font-size:21px;color:var(--ink);margin-top:10px}
+  #countOv{background:rgba(43,42,38,.25)}
+  .count{font-family:'Jua';font-size:110px;color:#fff;-webkit-text-stroke:10px var(--rain-ink);paint-order:stroke fill}
+  .count.go{animation:cnt .7s ease-out}
+  @keyframes cnt{0%{transform:scale(2.2);opacity:0}40%{transform:scale(.9);opacity:1}60%{transform:scale(1.05)}100%{transform:scale(1)}}
+
+  /* ---------- 결과 화면 ---------- */
+  #result{max-width:600px;margin:0 auto;padding:20px 16px 40px;position:relative}
+  .confetti{position:fixed;inset:0;pointer-events:none;z-index:20;overflow:hidden}
+  .cf{position:absolute;top:-20px;width:10px;height:16px;border-radius:3px;animation:cf linear forwards}
+  @keyframes cf{to{transform:translate(var(--dx),110vh) rotate(var(--r));}}
+  .res-top{text-align:center}
+  .res-top img{width:130px;height:130px;object-fit:contain;animation:bob2 1.6s ease-in-out infinite}
+  @keyframes bob2{50%{transform:translateY(-8px)}}
+  .stars{font-size:50px;letter-spacing:6px;margin:4px 0;min-height:64px}
+  .stars span{display:inline-block;transform:scale(0)}
+  .stars span.in{animation:star .5s cubic-bezier(.3,1.8,.5,1) forwards}
+  .stars span.off{filter:grayscale(1);opacity:.3}
+  @keyframes star{0%{transform:scale(0) rotate(-90deg)}100%{transform:scale(1) rotate(0)}}
+  .res-top h2{font-family:'Jua';font-weight:400;font-size:30px;margin:0}
+  .res-top .big{font-family:'Jua';font-size:60px;color:var(--rain-ink);line-height:1.1;margin:6px 0 2px}
+  .myrank{display:inline-block;max-width:100%;margin-top:6px;font-family:'Jua';font-size:22px;background:#FFF3C4;border:2px solid var(--gold);border-radius:99px;padding:4px 18px}
+  .myrank:empty{display:none}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}
+  .stat{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:12px 8px;text-align:center}
+  .stat b{display:block;font-family:'Jua';font-weight:400;font-size:28px}
+  .stat span{font-size:14px;color:var(--ink-2)}
+  .tip{background:var(--green-2);border:1.5px solid #B9DCC8;border-radius:16px;padding:14px 16px;margin-bottom:16px;color:var(--green-ink);font-size:16px;line-height:1.55}
+  .tip b{font-family:'Jua';font-weight:400;font-size:19px}
+  .list h3{font-family:'Jua';font-weight:400;font-size:21px;margin:18px 0 8px}
+  .row{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+  .row .mk{font-size:20px;flex:none;width:26px;text-align:center}
+  .row .tx{flex:1;font-size:17px;line-height:1.5}
+  .row .tx s{color:var(--red)}
+  .row .tx b{color:var(--green)}
+  .row.miss{border-color:#F2C6C0;background:#FFF8F7}
+  .res-btns{display:grid;gap:10px;margin-top:20px}
+  .res-btns a.btn-line{display:flex;align-items:center;justify-content:center;text-decoration:none}
+
+  @media (max-width:420px){
+    .topbar h1{font-size:19px}
+    .topbar h1 .em{display:none}
+    .btn-top-back,.btn-top-home{padding:0 10px;font-size:15px}
+    .drop .body{font-size:17px;padding:10px 9px}
+    .big-title{font-size:34px}
+    .buddy{width:54px;height:54px}
+    .banner{font-size:38px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.01ms !important;animation-iteration-count:1 !important}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="btn-top-back" href="student.html" id="btnBack">← 뒤로</a>
+  <h1><span class="em">🌧️ </span>맞춤법 산성비</h1>
+  <a class="btn-top-home" href="student.html">🏠 처음으로</a>
+</header>
+
+<!-- 시작 -->
+<section id="start" class="screen on">
+  <div class="title-art" id="titleArt">
+    <img src="images/sejong-smile.png" alt="" onerror="this.style.display='none'">
+  </div>
+  <h2 class="big-title" id="bigTitle">맞춤법 산성비</h2>
+  <p class="sub">틀린 말 빗방울을 콕 터뜨려서<br>새싹을 지켜 줘!</p>
+  <div class="rule-strip">
+    <span>👆 틀린 말은 콕!</span><span>🙌 바른 말은 그대로</span><span>🌱 새싹 3개를 지켜요</span>
+  </div>
+  <button class="btn-start" id="btnStart">시작! 🌧️</button>
+  <div class="rank" id="rankBox">
+    <h3>🏆 이번 주 우리 반 순위<small>월요일마다 새로 시작해요</small></h3>
+    <div id="rankList"><div class="empty">순위를 불러오는 중이에요…</div></div>
+    <div class="mine" id="rankMine"></div>
+  </div>
+</section>
+
+<!-- 게임 -->
+<section id="play" class="screen">
+  <div class="hud">
+    <div class="score" id="scoreBox"><small>점수</small><span id="score">0</span></div>
+    <div class="prog"><div class="bar"><i id="progBar"></i></div><div class="t" id="progText">0 / 24</div></div>
+    <button class="hbtn" id="btnSound" aria-label="소리 켜고 끄기">🔊</button>
+    <button class="hbtn" id="btnPause" aria-label="잠깐 멈추기">⏸</button>
+  </div>
+  <div class="field" id="field">
+    <div class="fever-bg"></div>
+    <div class="streaks"></div>
+    <div class="clouds">
+      <svg class="cloud" viewBox="0 0 180 64" aria-hidden="true"><path d="M30 56h124a22 22 0 0 0 0-44 30 30 0 0 0-56-6 24 24 0 0 0-40 14A18 18 0 0 0 30 56z" fill="#fff" opacity=".92"/></svg>
+      <svg class="cloud" viewBox="0 0 180 64" aria-hidden="true"><path d="M30 56h124a22 22 0 0 0 0-44 30 30 0 0 0-56-6 24 24 0 0 0-40 14A18 18 0 0 0 30 56z" fill="#fff" opacity=".82"/></svg>
+      <svg class="cloud" viewBox="0 0 180 64" aria-hidden="true"><path d="M30 56h124a22 22 0 0 0 0-44 30 30 0 0 0-56-6 24 24 0 0 0-40 14A18 18 0 0 0 30 56z" fill="#fff" opacity=".88"/></svg>
+    </div>
+    <div class="fever-tag">🌈 피버! 점수 2배</div>
+    <div id="drops"></div>
+    <div class="banner" id="banner"></div>
+    <div class="toast" id="toast"><div class="fix" id="toastFix"></div><div class="msg" id="toastMsg"></div></div>
+    <img class="buddy" id="buddy" src="images/sejong-smile.png" alt="" onerror="this.style.display='none'">
+    <div class="ground">
+      <div class="flowers" id="flowers"></div>
+      <div class="sprouts" id="sprouts"></div>
+      <div class="grass"></div><div class="soil"></div>
+    </div>
+    <div class="flash" id="flash"></div>
+    <div class="overlay" id="countOv"><div class="count" id="countNum">3</div></div>
+    <div class="overlay" id="pauseOv">
+      <div class="card">
+        <h3>잠깐 쉬어요 ☁️</h3>
+        <p>빗방울이 멈췄어요.</p>
+        <button class="btn-go" id="btnResume">계속하기</button>
+        <button class="btn-line" id="btnQuit">그만하기</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 결과 -->
+<section id="result" class="screen">
+  <div class="confetti" id="confetti"></div>
+  <div class="res-top">
+    <img id="resImg" src="images/sejong-clap.png" alt="" onerror="this.style.display='none'">
+    <div class="stars" id="stars"></div>
+    <h2 id="resTitle">잘했어요!</h2>
+    <div class="big" id="resScore">0점</div>
+    <div class="myrank" id="resRank"></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="stCaught">0</b><span>잡은 틀린 말</span></div>
+    <div class="stat"><b id="stCombo">0</b><span>최고 콤보</span></div>
+    <div class="stat"><b id="stSprout" style="font-size:22px;letter-spacing:-2px">🌱</b><span>남은 새싹</span></div>
+  </div>
+  <div class="tip" id="tip"></div>
+  <div class="list" id="resList"></div>
+  <div class="res-btns">
+    <button class="btn-go" id="btnAgain">한 번 더! 🌧️</button>
+    <a class="btn-line" href="student.html">혼자 연습하기로 돌아가기</a>
+  </div>
+</section>
+
+<script>
+const ITEMS = [{"s":1,"u":1,"t":"소리 나는 대로","pre":"","a":"깊은","b":"기픈","post":" 바다 한 귀퉁이에"},{"s":1,"u":1,"t":"된소리","pre":"깊은 바다 한 ","a":"귀퉁이","b":"귀뚱이","post":"에"},{"s":1,"u":1,"t":"띄어쓰기","pre":"깊은 바다 ","a":"한 귀퉁이","b":"한귀퉁이","post":"에"},{"s":1,"u":1,"t":"된소리","pre":"","a":"꿀꺽","b":"꿀컥","post":" 삼켜 버렸지"},{"s":1,"u":1,"t":"받침","pre":"꿀꺽 삼켜 ","a":"버렸지","b":"버렷지","post":""},{"s":1,"u":1,"t":"모음","pre":"않기로 ","a":"맹세","b":"맹새","post":"하고"},{"s":1,"u":1,"t":"겹받침","pre":"","a":"않기로","b":"안기로","post":" 맹세하고"},{"s":1,"u":1,"t":"소리 나는 대로","pre":"","a":"돌아오지","b":"도라오지","post":" 않기로"},{"s":1,"u":1,"t":"헷갈리는 말","pre":"이게 ","a":"웬일","b":"왠일","post":"일까요"},{"s":1,"u":1,"t":"겹받침","pre":"볼품이 ","a":"없었습니다","b":"업었습니다","post":""},{"s":1,"u":1,"t":"소리 나는 대로","pre":"","a":"볼품이","b":"볼푸미","post":" 없었습니다"},{"s":1,"u":1,"t":"헷갈리는 말","pre":"자고 가게 해 ","a":"주십시오","b":"주십시요","post":""},{"s":1,"u":1,"t":"받침","pre":"","a":"꾸짖고","b":"꾸짓고","post":" 벌할 사람은"},{"s":1,"u":1,"t":"소리 나는 대로","pre":"꾸짖고 벌할 ","a":"사람은","b":"사라믄","post":""},{"s":1,"u":1,"t":"받침","pre":"지금 막 새끼를 ","a":"낳아요","b":"나아요","post":""},{"s":1,"u":1,"t":"모음","pre":"지금 막 ","a":"새끼","b":"세끼","post":"를 낳아요"},{"s":1,"u":1,"t":"겹받침","pre":"어미를 ","a":"가엾게","b":"가엷게","post":" 여긴다면"},{"s":1,"u":1,"t":"띄어쓰기","pre":"어미를 가엾게 ","a":"여긴다면","b":"여긴 다면","post":""},{"s":1,"u":1,"t":"겹받침","pre":"수 ","a":"없이","b":"업시","post":" 많은 종류의"},{"s":1,"u":1,"t":"겹받침","pre":"수 없이 ","a":"많은","b":"만은","post":" 종류의"},{"s":1,"u":1,"t":"띄어쓰기","pre":"","a":"셀 수","b":"셀수","post":" 없이 많은"},{"s":1,"u":2,"t":"띄어쓰기","pre":"","a":"한 번쯤은","b":"한번쯤은","post":" 동물원에서"},{"s":1,"u":2,"t":"소리 나는 대로","pre":"한 번쯤은 ","a":"동물원","b":"동무뤈","post":"에서"},{"s":1,"u":2,"t":"소리 나는 대로","pre":"","a":"그렇지","b":"그러치","post":" 않다고"},{"s":1,"u":2,"t":"겹받침","pre":"","a":"않다고","b":"안다고","post":" 생각합니다"},{"s":1,"u":2,"t":"소리 나는 대로","pre":"않다고 ","a":"생각합니다","b":"생가캄니다","post":""},{"s":1,"u":2,"t":"소리 나는 대로","pre":"가상 현실 ","a":"기술을","b":"기수를","post":" 통해"},{"s":1,"u":2,"t":"모음","pre":"가상 현실 기술을 ","a":"통해","b":"통헤","post":""},{"s":1,"u":2,"t":"모음","pre":"","a":"입체적","b":"입채적","post":"으로 만나는"},{"s":1,"u":2,"t":"소리 나는 대로","pre":"만나는 ","a":"것입니다","b":"거십니다","post":""},{"s":1,"u":2,"t":"띄어쓰기","pre":"입체적으로 ","a":"만나는 것","b":"만나는것","post":"입니다"},{"s":1,"u":2,"t":"소리 나는 대로","pre":"","a":"실내","b":"실래","post":"까지 들어가서"},{"s":1,"u":2,"t":"소리 나는 대로","pre":"들어가서 ","a":"관람","b":"괄람","post":"하니"},{"s":1,"u":2,"t":"소리 나는 대로","pre":"","a":"들어가서","b":"드러가서","post":" 관람하니"},{"s":1,"u":2,"t":"받침","pre":"","a":"곁에","b":"겻에","post":" 오랫동안 머물게"},{"s":1,"u":2,"t":"받침","pre":"곁에 ","a":"오랫동안","b":"오래동안","post":" 머물게"},{"s":1,"u":2,"t":"소리 나는 대로","pre":"출처도 ","a":"믿을","b":"미들","post":" 만해"},{"s":1,"u":2,"t":"모음","pre":"","a":"출처","b":"출쳐","post":"도 믿을 만해"},{"s":1,"u":2,"t":"띄어쓰기","pre":"","a":"뿌린 만큼","b":"뿌린만큼","post":" 거둔다"},{"s":1,"u":2,"t":"된소리","pre":"","a":"뿌린","b":"부린","post":" 만큼 거둔다"},{"s":1,"u":2,"t":"띄어쓰기","pre":"","a":"나대로","b":"나 대로","post":" 최선을 다했다"},{"s":1,"u":2,"t":"모음","pre":"나대로 ","a":"최선","b":"채선","post":"을 다했다"},{"s":1,"u":2,"t":"받침","pre":"나대로 최선을 ","a":"다했다","b":"다햇다","post":""},{"s":1,"u":2,"t":"받침","pre":"","a":"끝까지","b":"끗까지","post":" 들어 주십시오"},{"s":1,"u":3,"t":"모음","pre":"나는 ","a":"과일","b":"가일","post":"을 반만 먹고"},{"s":1,"u":3,"t":"띄어쓰기","pre":"나는 과일을 ","a":"반만","b":"반 만","post":" 먹고"},{"s":1,"u":3,"t":"된소리","pre":"","a":"색깔","b":"색갈","post":"을 변하지 않게"},{"s":1,"u":3,"t":"겹받침","pre":"변하지 ","a":"않게","b":"안게","post":" 하려면"},{"s":1,"u":3,"t":"헷갈리는 말","pre":"변하지 않게 ","a":"하려면","b":"할려면","post":""},{"s":1,"u":3,"t":"띄어쓰기","pre":"","a":"시간마다","b":"시간 마다","post":" 사과의 변화를"},{"s":1,"u":3,"t":"모음","pre":"시간마다 ","a":"사과의","b":"사가의","post":" 변화를"},{"s":1,"u":3,"t":"받침","pre":"","a":"겉면","b":"걷면","post":"도 만져 보고"},{"s":1,"u":3,"t":"모음","pre":"겉면도 ","a":"만져","b":"만저","post":" 보고"},{"s":1,"u":3,"t":"소리 나는 대로","pre":"관찰한 내용을 ","a":"정리","b":"정니","post":"한다"},{"s":1,"u":3,"t":"소리 나는 대로","pre":"결 사이사이에 ","a":"붙어","b":"부터","post":""},{"s":1,"u":3,"t":"띄어쓰기","pre":"결 ","a":"사이사이에","b":"사이 사이에","post":" 붙어"},{"s":1,"u":3,"t":"겹받침","pre":"나지 ","a":"않는","b":"안는","post":" 것 같다"},{"s":1,"u":3,"t":"받침","pre":"나지 않는 것 ","a":"같다","b":"갇다","post":""},{"s":1,"u":3,"t":"띄어쓰기","pre":"나지 ","a":"않는 것","b":"않는것","post":" 같다"},{"s":1,"u":3,"t":"모음","pre":"줄들 사이를 ","a":"촘촘하게","b":"촘촘하개","post":""},{"s":1,"u":3,"t":"띄어쓰기","pre":"","a":"줄들","b":"줄 들","post":" 사이를 촘촘하게"},{"s":1,"u":3,"t":"모음","pre":"","a":"새끼손톱","b":"세끼손톱","post":"만큼 정말"},{"s":1,"u":3,"t":"받침","pre":"정말 ","a":"작았다","b":"작앗다","post":""},{"s":1,"u":3,"t":"띄어쓰기","pre":"새끼","a":"손톱만큼","b":"손톱 만큼","post":" 정말"},{"s":1,"u":3,"t":"소리 나는 대로","pre":"거칠거칠한 것 ","a":"같았다","b":"가탔다","post":""},{"s":1,"u":3,"t":"띄어쓰기","pre":"거칠거칠","a":"한 것","b":"한것","post":" 같았다"},{"s":1,"u":4,"t":"겹받침","pre":"상대편에게 점수를 ","a":"잃다","b":"일다","post":""},{"s":1,"u":4,"t":"띄어쓰기","pre":"","a":"상대편","b":"상대 편","post":"에게 점수를 잃다"},{"s":1,"u":4,"t":"받침","pre":"짐 따위를 ","a":"싣고","b":"실고","post":""},{"s":1,"u":4,"t":"모음","pre":"짐 ","a":"따위","b":"따이","post":"를 싣고"},{"s":1,"u":4,"t":"모음","pre":"우리 아기 ","a":"세수","b":"새수","post":"하는"},{"s":1,"u":4,"t":"헷갈리는 말","pre":"우리 ","a":"아기","b":"애기","post":" 세수하는"},{"s":1,"u":4,"t":"모음","pre":"많은 ","a":"혜택","b":"해택","post":"을 준다"},{"s":1,"u":4,"t":"모음","pre":"","a":"재어","b":"제어","post":" 보고 말씀하셨다"},{"s":1,"u":4,"t":"받침","pre":"재어 보고 ","a":"말씀하셨다","b":"말씀하셧다","post":""},{"s":1,"u":4,"t":"받침","pre":"청소년과 병원에 ","a":"갔다","b":"갓다","post":""},{"s":1,"u":4,"t":"소리 나는 대로","pre":"청소년과 ","a":"병원에","b":"병워네","post":" 갔다"},{"s":1,"u":4,"t":"모음","pre":"청진기도 ","a":"대어","b":"데어","post":" 보더니"},{"s":1,"u":4,"t":"소리 나는 대로","pre":"","a":"가슴에","b":"가스메","post":" 청진기도 대어"},{"s":1,"u":4,"t":"소리 나는 대로","pre":"","a":"곤란","b":"골란","post":"했던 경험이 있나요"},{"s":1,"u":4,"t":"받침","pre":"곤란했던 경험이 ","a":"있나요","b":"잇나요","post":""},{"s":1,"u":4,"t":"모음","pre":"메모하는 ","a":"습관","b":"습간","post":"을 들이면"},{"s":1,"u":4,"t":"모음","pre":"","a":"메모","b":"매모","post":"하는 습관을 들이면"},{"s":1,"u":4,"t":"헷갈리는 말","pre":"더 크게 증폭","a":"되므로","b":"돼므로","post":""},{"s":1,"u":5,"t":"소리 나는 대로","pre":"","a":"까맣게","b":"까마케","post":" 잊어버렸어요"},{"s":1,"u":5,"t":"헷갈리는 말","pre":"까맣게 ","a":"잊어버렸어요","b":"잃어버렸어요","post":""},{"s":1,"u":5,"t":"받침","pre":"까맣게 잊어","a":"버렸어요","b":"버렷어요","post":""},{"s":1,"u":5,"t":"겹받침","pre":"수도 ","a":"없을","b":"업슬","post":" 지경이었어"},{"s":1,"u":5,"t":"띄어쓰기","pre":"","a":"먹을 수도","b":"먹을수도","post":" 없을"},{"s":1,"u":5,"t":"모음","pre":"","a":"차례","b":"차레","post":"차례 적어 놓았어요"},{"s":1,"u":5,"t":"받침","pre":"차례차례 적어 ","a":"놓았어요","b":"노았어요","post":""},{"s":1,"u":5,"t":"모음","pre":"오래오래 ","a":"헤엄","b":"해엄","post":"치는 것은"},{"s":1,"u":5,"t":"띄어쓰기","pre":"오래오래 헤엄","a":"치는 것은","b":"치는것은","post":""},{"s":1,"u":5,"t":"소리 나는 대로","pre":"","a":"앞머리","b":"암머리","post":"를 옆으로 쓱"},{"s":1,"u":5,"t":"소리 나는 대로","pre":"","a":"옆으로","b":"여프로","post":" 쓱 넘기고"},{"s":1,"u":5,"t":"띄어쓰기","pre":"","a":"어쩔 줄","b":"어쩔줄","post":" 몰랐어요"},{"s":1,"u":5,"t":"받침","pre":"어쩔 줄 ","a":"몰랐어요","b":"몰랏어요","post":""},{"s":1,"u":5,"t":"띄어쓰기","pre":"","a":"부모님께","b":"부모님 께","post":" 여쭈어보기도"},{"s":1,"u":5,"t":"된소리","pre":"","a":"여쭈어","b":"여주어","post":"보기도 하고"},{"s":1,"u":5,"t":"겹받침","pre":"","a":"뚫어지게","b":"뚤어지게","post":" 바라보았어요"},{"s":1,"u":5,"t":"받침","pre":"뚫어지게 ","a":"바라보았어요","b":"바라보앗어요","post":""},{"s":1,"u":5,"t":"띄어쓰기","pre":"도대체 얼마나 ","a":"큰 걸까","b":"큰걸까","post":""},{"s":1,"u":5,"t":"된소리","pre":"도대체 얼마나 큰 ","a":"걸까","b":"걸가","post":""},{"s":1,"u":5,"t":"모음","pre":"","a":"도대체","b":"도데체","post":" 얼마나 큰 걸까"},{"s":1,"u":5,"t":"받침","pre":"알고 존중","a":"해야겠다","b":"해야겟다","post":""},{"s":1,"u":5,"t":"소리 나는 대로","pre":"","a":"소중함을","b":"소중하믈","post":" 알고"},{"s":1,"u":6,"t":"받침","pre":"땅이 ","a":"젖어","b":"젓어","post":" 있었고"},{"s":1,"u":6,"t":"받침","pre":"땅이 젖어 ","a":"있었고","b":"잇었고","post":""},{"s":1,"u":6,"t":"받침","pre":"비가 ","a":"왔기","b":"왓기","post":" 때문이다"},{"s":1,"u":6,"t":"모음","pre":"비가 왔기 ","a":"때문","b":"떼문","post":"이다"},{"s":1,"u":6,"t":"띄어쓰기","pre":"","a":"밤사이","b":"밤 사이","post":" 비가 왔기"},{"s":1,"u":6,"t":"소리 나는 대로","pre":"눈물이 그렁그렁 ","a":"맺혔어","b":"매쳤어","post":""},{"s":1,"u":6,"t":"받침","pre":"쏘옥 ","a":"넣고","b":"너고","post":" 깨물었다"},{"s":1,"u":6,"t":"모음","pre":"쏘옥 넣고 ","a":"깨물었다","b":"께물었다","post":""},{"s":1,"u":6,"t":"헷갈리는 말","pre":"운동화를 ","a":"잃어버렸어","b":"잊어버렸어","post":""},{"s":1,"u":6,"t":"겹받침","pre":"운동화를 ","a":"잃어","b":"일어","post":"버렸어"},{"s":1,"u":6,"t":"받침","pre":"나들이를 ","a":"갔습니다","b":"갓습니다","post":""},{"s":1,"u":6,"t":"소리 나는 대로","pre":"","a":"공원으로","b":"공워느로","post":" 나들이를"},{"s":1,"u":6,"t":"겹받침","pre":"연못이 너무 ","a":"넓어서","b":"널어서","post":""},{"s":1,"u":6,"t":"소리 나는 대로","pre":"","a":"연못이","b":"연모시","post":" 너무 넓어서"},{"s":1,"u":6,"t":"헷갈리는 말","pre":"집에 ","a":"들르신","b":"들리신","post":" 것이다"},{"s":1,"u":6,"t":"띄어쓰기","pre":"","a":"우리 집","b":"우리집","post":"에 들르신"},{"s":1,"u":6,"t":"받침","pre":"","a":"씻어서","b":"씼어서","post":" 껍질을 벗기고"},{"s":1,"u":6,"t":"된소리","pre":"씻어서 ","a":"껍질","b":"겁질","post":"을 벗기고"},{"s":1,"u":6,"t":"모음","pre":"오래오래 ","a":"건강하게","b":"건강하개","post":""},{"s":1,"u":7,"t":"헷갈리는 말","pre":"그럼 내일 ","a":"봬요","b":"뵈요","post":""},{"s":1,"u":7,"t":"헷갈리는 말","pre":"","a":"뵈니","b":"봬니","post":" 참 기쁘다"},{"s":1,"u":7,"t":"헷갈리는 말","pre":"","a":"설레는","b":"설레이는","post":" 마음을 숨길 수"},{"s":1,"u":7,"t":"띄어쓰기","pre":"설레는 마음을 ","a":"숨길 수","b":"숨길수","post":""},{"s":1,"u":7,"t":"헷갈리는 말","pre":"","a":"금세","b":"금새","post":" 며칠이 지나갔다"},{"s":1,"u":7,"t":"헷갈리는 말","pre":"금세 ","a":"며칠","b":"몇일","post":"이 지나갔다"},{"s":1,"u":7,"t":"받침","pre":"금세 며칠이 ","a":"지나갔다","b":"지나갓다","post":""},{"s":1,"u":7,"t":"헷갈리는 말","pre":"집 ","a":"안팎","b":"안밖","post":"을 대청소하다"},{"s":1,"u":7,"t":"헷갈리는 말","pre":"무성한 ","a":"이파리","b":"잎파리","post":" 사이로"},{"s":1,"u":7,"t":"받침","pre":"","a":"썩어서","b":"썪어서","post":" 치과에 간"},{"s":1,"u":7,"t":"소리 나는 대로","pre":"썩어서 ","a":"치과","b":"치꽈","post":"에 간"},{"s":1,"u":7,"t":"받침","pre":"잘 ","a":"닦아야","b":"닥아야","post":" 썩지 않아"},{"s":1,"u":7,"t":"받침","pre":"잘 닦아야 ","a":"썩지","b":"썪지","post":" 않아"},{"s":1,"u":7,"t":"겹받침","pre":"잘 닦아야 썩지 ","a":"않아","b":"안아","post":""},{"s":1,"u":7,"t":"헷갈리는 말","pre":"","a":"왠지","b":"웬지","post":" 운이 좋네"},{"s":1,"u":7,"t":"헷갈리는 말","pre":"","a":"웬만하면","b":"왠만하면","post":" 송두리째 뽑지"},{"s":1,"u":7,"t":"헷갈리는 말","pre":"","a":"송두리째","b":"송두리채","post":" 뽑지 마"},{"s":1,"u":7,"t":"띄어쓰기","pre":"송두리째 ","a":"뽑지 마","b":"뽑지마","post":""},{"s":2,"u":1,"t":"모음","pre":"속 ","a":"세계와","b":"세게와","post":" 현실 세계"},{"s":2,"u":1,"t":"띄어쓰기","pre":"","a":"작품 속","b":"작품속","post":" 세계와 현실"},{"s":2,"u":1,"t":"받침","pre":"바닥에 ","a":"무릎","b":"무릅","post":" 다칠 일"},{"s":2,"u":1,"t":"띄어쓰기","pre":"바닥에 무릎 ","a":"다칠 일","b":"다칠일","post":""},{"s":2,"u":1,"t":"받침","pre":"불려 ","a":"놓은","b":"노은","post":" 팥과 멥쌀을"},{"s":2,"u":1,"t":"받침","pre":"불려 놓은 ","a":"팥과","b":"팟과","post":" 멥쌀을"},{"s":2,"u":1,"t":"모음","pre":"불려 놓은 팥과 ","a":"멥쌀","b":"맵쌀","post":"을"},{"s":2,"u":1,"t":"헷갈리는 말","pre":"","a":"불려","b":"불러","post":" 놓은 팥과 멥쌀을"},{"s":2,"u":1,"t":"겹받침","pre":"","a":"배앓이","b":"배알이","post":"를 하던 어린"},{"s":2,"u":1,"t":"겹받침","pre":"가마솥에 죽을 ","a":"끓이고","b":"끌이고","post":""},{"s":2,"u":1,"t":"받침","pre":"","a":"가마솥","b":"가마솟","post":"에 죽을 끓이고"},{"s":2,"u":1,"t":"헷갈리는 말","pre":"건강에도 도움이 ","a":"돼요","b":"되요","post":""},{"s":2,"u":1,"t":"모음","pre":"","a":"왜곡","b":"외곡","post":"하지 않고"},{"s":2,"u":1,"t":"겹받침","pre":"왜곡하지 ","a":"않고","b":"안고","post":""},{"s":2,"u":1,"t":"소리 나는 대로","pre":"사용에 ","a":"취약한","b":"취야칸","post":" 사람은"},{"s":2,"u":1,"t":"소리 나는 대로","pre":"마을이 많은 ","a":"관광객으로","b":"관광개그로","post":""},{"s":2,"u":1,"t":"소리 나는 대로","pre":"연습을 ","a":"같이","b":"가치","post":" 하려고"},{"s":2,"u":1,"t":"헷갈리는 말","pre":"연습을 같이 ","a":"하려고","b":"할려고","post":""},{"s":2,"u":2,"t":"소리 나는 대로","pre":"","a":"정확하고","b":"정화카고","post":" 자세하게"},{"s":2,"u":2,"t":"모음","pre":"정확하고 ","a":"자세하게","b":"자새하게","post":""},{"s":2,"u":2,"t":"헷갈리는 말","pre":"","a":"윗잇몸","b":"웃잇몸","post":"에 닿는 모양"},{"s":2,"u":2,"t":"소리 나는 대로","pre":"윗잇몸에 ","a":"닿는","b":"단는","post":" 모양"},{"s":2,"u":2,"t":"띄어쓰기","pre":"","a":"달여 만에","b":"달여만에","post":" 서투르지만"},{"s":2,"u":2,"t":"헷갈리는 말","pre":"달여 만에 ","a":"서투르지만","b":"서툴르지만","post":""},{"s":2,"u":2,"t":"헷갈리는 말","pre":"","a":"나흘째","b":"나흘채","post":"인데 벌써 글자를"},{"s":2,"u":2,"t":"된소리","pre":"나흘째인데 ","a":"벌써","b":"벌서","post":" 글자를"},{"s":2,"u":2,"t":"소리 나는 대로","pre":"시간을 허비하고 ","a":"언문이","b":"언무니","post":""},{"s":2,"u":2,"t":"소리 나는 대로","pre":"","a":"시간을","b":"시가늘","post":" 허비하고 언문이"},{"s":2,"u":2,"t":"받침","pre":"","a":"맞춤법","b":"마춤법","post":"과 어휘 실력이"},{"s":2,"u":2,"t":"모음","pre":"맞춤법과 ","a":"어휘","b":"어희","post":" 실력이"},{"s":2,"u":2,"t":"소리 나는 대로","pre":"맞춤법과 어휘 ","a":"실력","b":"실녁","post":"이"},{"s":2,"u":2,"t":"소리 나는 대로","pre":"면담 조사 방법의 ","a":"특징","b":"특찡","post":""},{"s":2,"u":2,"t":"겹받침","pre":"","a":"열여덟","b":"열여덜","post":" 명이었지만"},{"s":2,"u":2,"t":"띄어쓰기","pre":"친구는 ","a":"열여덟 명","b":"열여덟명","post":"이었지만"},{"s":2,"u":2,"t":"받침","pre":"열여덟 명","a":"이었지만","b":"이엇지만","post":""},{"s":2,"u":2,"t":"소리 나는 대로","pre":"출처를 ","a":"밝혀","b":"발켜","post":" 줘야 해"},{"s":2,"u":3,"t":"받침","pre":"","a":"뒷받침","b":"뒤받침","post":"하는 이유가"},{"s":2,"u":3,"t":"모음","pre":"","a":"의견","b":"의건","post":"을 뒷받침하는"},{"s":2,"u":3,"t":"소리 나는 대로","pre":"토의하고 ","a":"싶은","b":"시픈","post":" 주제"},{"s":2,"u":3,"t":"모음","pre":"","a":"토의","b":"토이","post":"하고 싶은 주제"},{"s":2,"u":3,"t":"헷갈리는 말","pre":"","a":"번번이","b":"번번히","post":" 공간이 없어"},{"s":2,"u":3,"t":"겹받침","pre":"번번이 공간이 ","a":"없어","b":"업서","post":""},{"s":2,"u":3,"t":"모음","pre":"","a":"제안","b":"재안","post":"하는 이유가"},{"s":2,"u":3,"t":"소리 나는 대로","pre":"이유가 ","a":"적절","b":"적쩔","post":"해야"},{"s":2,"u":3,"t":"받침","pre":"","a":"바깥","b":"바깟","post":" 쉼터에서 먹기로"},{"s":2,"u":3,"t":"소리 나는 대로","pre":"바깥 쉼터에서 ","a":"먹기로","b":"먹끼로","post":""},{"s":2,"u":3,"t":"소리 나는 대로","pre":"","a":"관람객","b":"괄람객","post":"들이 가족과"},{"s":2,"u":3,"t":"소리 나는 대로","pre":"가족과 ","a":"행복한","b":"행보칸","post":""},{"s":2,"u":3,"t":"모음","pre":"후문 앞에 ","a":"횡단보도","b":"휑단보도","post":"를"},{"s":2,"u":3,"t":"소리 나는 대로","pre":"후문 ","a":"앞에","b":"아페","post":" 횡단보도를"},{"s":2,"u":3,"t":"받침","pre":"","a":"하굣길","b":"하교길","post":"에 급식실 옆을"},{"s":2,"u":3,"t":"소리 나는 대로","pre":"하굣길에 ","a":"급식실","b":"급씩실","post":" 옆을"},{"s":2,"u":3,"t":"헷갈리는 말","pre":"","a":"배출되어","b":"배출돼어","post":" 환경에"},{"s":2,"u":3,"t":"된소리","pre":"","a":"온실가스","b":"온실까스","post":"가 배출되어"},{"s":2,"u":3,"t":"모음","pre":"뜻에 포함되는 ","a":"관계","b":"관게","post":""},{"s":2,"u":3,"t":"헷갈리는 말","pre":"뜻에 포함","a":"되는","b":"돼는","post":" 관계"},{"s":2,"u":4,"t":"헷갈리는 말","pre":"다시 ","a":"천천히","b":"천천이","post":" 읽어 보자"},{"s":2,"u":4,"t":"겹받침","pre":"다시 천천히 ","a":"읽어","b":"익어","post":" 보자"},{"s":2,"u":4,"t":"겹받침","pre":"","a":"읽기","b":"익기","post":" 과정을"},{"s":2,"u":4,"t":"헷갈리는 말","pre":"과정을 ","a":"되돌아보려면","b":"돼돌아보려면","post":""},{"s":2,"u":4,"t":"헷갈리는 말","pre":"너도 ","a":"알다시피","b":"알다싶이","post":""},{"s":2,"u":4,"t":"겹받침","pre":"","a":"끊어","b":"끈어","post":" 먹지 않도록"},{"s":2,"u":4,"t":"겹받침","pre":"끊어 먹지 ","a":"않도록","b":"안도록","post":""},{"s":2,"u":4,"t":"헷갈리는 말","pre":"","a":"눈곱","b":"눈꼽","post":"만큼도 없었다"},{"s":2,"u":4,"t":"겹받침","pre":"눈곱만큼도 ","a":"없었다","b":"업었다","post":""},{"s":2,"u":4,"t":"띄어쓰기","pre":"","a":"눈곱만큼도","b":"눈곱 만큼도","post":" 없었다"},{"s":2,"u":4,"t":"소리 나는 대로","pre":"오랫동안 말이 ","a":"없었다","b":"업섰다","post":""},{"s":2,"u":4,"t":"모음","pre":"봄에 ","a":"채취","b":"채치","post":"하여 말린 뒤"},{"s":2,"u":4,"t":"띄어쓰기","pre":"봄에 채취하여 ","a":"말린 뒤","b":"말린뒤","post":""},{"s":2,"u":4,"t":"헷갈리는 말","pre":"어떤 ","a":"쓰레기든","b":"쓰레기던","post":" 함부로"},{"s":2,"u":4,"t":"모음","pre":"","a":"폐의약품","b":"패의약품","post":" 수거의 결과로"},{"s":2,"u":4,"t":"모음","pre":"폐의약품 수거의 ","a":"결과","b":"걸과","post":"로"},{"s":2,"u":4,"t":"모음","pre":"저작권을 ","a":"침해","b":"침혜","post":"했다면"},{"s":2,"u":4,"t":"받침","pre":"저작권을 침해","a":"했다면","b":"햇다면","post":""},{"s":2,"u":5,"t":"소리 나는 대로","pre":"상황에 ","a":"알맞은","b":"알마즌","post":" 예절"},{"s":2,"u":5,"t":"겹받침","pre":"윗글이 ","a":"맑아야","b":"막아야","post":" 아랫글이"},{"s":2,"u":5,"t":"헷갈리는 말","pre":"","a":"윗글","b":"웃글","post":"이 맑아야 아랫글이"},{"s":2,"u":5,"t":"받침","pre":"윗글이 맑아야 ","a":"아랫글","b":"아래글","post":"이"},{"s":2,"u":5,"t":"띄어쓰기","pre":"대화를 ","a":"할 때","b":"할때","post":" 공손한"},{"s":2,"u":5,"t":"헷갈리는 말","pre":"생신 때 찾아","a":"뵐게요","b":"뵐께요","post":""},{"s":2,"u":5,"t":"소리 나는 대로","pre":"생신 때 ","a":"찾아","b":"차자","post":"뵐게요"},{"s":2,"u":5,"t":"모음","pre":"사람의 마음을 ","a":"헤아리며","b":"해아리며","post":""},{"s":2,"u":5,"t":"소리 나는 대로","pre":"뒤에 귀하를 ","a":"붙이거나","b":"부치거나","post":""},{"s":2,"u":5,"t":"헷갈리는 말","pre":"우표를 ","a":"붙여서","b":"부쳐서","post":" 우체통에"},{"s":2,"u":5,"t":"모음","pre":"우표를 붙여서 ","a":"우체통","b":"우채통","post":"에"},{"s":2,"u":5,"t":"소리 나는 대로","pre":"환하게 ","a":"웃으며","b":"우스며","post":" 인사하던"},{"s":2,"u":5,"t":"헷갈리는 말","pre":"환하게 웃으며 ","a":"인사하던","b":"인사하든","post":""},{"s":2,"u":5,"t":"겹받침","pre":"","a":"밝게","b":"박게","post":" 빛나는구나"},{"s":2,"u":5,"t":"받침","pre":"밝게 ","a":"빛나는구나","b":"빗나는구나","post":""},{"s":2,"u":5,"t":"띄어쓰기","pre":"밝게 ","a":"빛나는구나","b":"빛나는 구나","post":""},{"s":2,"u":6,"t":"모음","pre":"","a":"형광색","b":"형강색","post":"으로 변하는"},{"s":2,"u":6,"t":"소리 나는 대로","pre":"","a":"형광색으로","b":"형광새그로","post":" 변하는"},{"s":2,"u":6,"t":"겹받침","pre":"관광객이 ","a":"많아지고","b":"만아지고","post":" 있다"},{"s":2,"u":6,"t":"받침","pre":"관광객이 많아지고 ","a":"있다","b":"잇다","post":""},{"s":2,"u":6,"t":"소리 나는 대로","pre":"사람들이 사는 ","a":"주택가","b":"주택까","post":"에"},{"s":2,"u":6,"t":"띄어쓰기","pre":"대나무를 ","a":"한 아름","b":"한아름","post":""},{"s":2,"u":6,"t":"겹받침","pre":"훔쳐 ","a":"없애","b":"업애","post":" 버리는"},{"s":2,"u":6,"t":"모음","pre":"","a":"훔쳐","b":"훔처","post":" 없애 버리는"},{"s":2,"u":6,"t":"받침","pre":"적시는 ","a":"빗줄기","b":"비줄기","post":"도"},{"s":2,"u":6,"t":"헷갈리는 말","pre":"적시는 ","a":"빗줄기","b":"빛줄기","post":"도"},{"s":2,"u":6,"t":"받침","pre":"조약돌이 몸에 ","a":"닿은","b":"다은","post":" 채"},{"s":2,"u":6,"t":"띄어쓰기","pre":"조약돌이 몸에 ","a":"닿은 채","b":"닿은채","post":""},{"s":2,"u":6,"t":"헷갈리는 말","pre":"잘 갈무리해 ","a":"뒀다가","b":"됬다가","post":""},{"s":2,"u":6,"t":"겹받침","pre":"","a":"언짢거나","b":"언잖거나","post":" 불만스러움을"},{"s":2,"u":6,"t":"모음","pre":"원인과 ","a":"결과","b":"결가","post":"를 생각하며"},{"s":2,"u":6,"t":"소리 나는 대로","pre":"","a":"원인과","b":"워닌과","post":" 결과를 생각하며"},{"s":2,"u":7,"t":"모음","pre":"","a":"베개","b":"베게","post":" 삼아 누웠다"},{"s":2,"u":7,"t":"받침","pre":"베개 삼아 ","a":"누웠다","b":"누웟다","post":""},{"s":2,"u":7,"t":"헷갈리는 말","pre":"친구야 이거 빌려도 ","a":"돼","b":"되","post":""},{"s":2,"u":7,"t":"헷갈리는 말","pre":"이거 빌려도 ","a":"될까","b":"됄까","post":""},{"s":2,"u":7,"t":"헷갈리는 말","pre":"","a":"나았으니","b":"낳았으니","post":" 이제 됐다"},{"s":2,"u":7,"t":"헷갈리는 말","pre":"나았으니 이제 ","a":"됐다","b":"됬다","post":""},{"s":2,"u":7,"t":"받침","pre":"나의 것을 ","a":"빼앗았다","b":"빼았았다","post":""},{"s":2,"u":7,"t":"헷갈리는 말","pre":"","a":"이따가","b":"있다가","post":" 못 만나면"},{"s":2,"u":7,"t":"헷갈리는 말","pre":"못 만나면 ","a":"어떡해","b":"어떻해","post":""},{"s":2,"u":7,"t":"띄어쓰기","pre":"","a":"못 만나면","b":"못만나면","post":" 어떡해"},{"s":2,"u":7,"t":"받침","pre":"사과 ","a":"개수","b":"갯수","post":"는 세 개야"},{"s":2,"u":7,"t":"띄어쓰기","pre":"사과 개수는 ","a":"세 개","b":"세개","post":"야"},{"s":2,"u":7,"t":"받침","pre":"","a":"낯을","b":"낮을","post":" 가리느라 어색하다"},{"s":2,"u":7,"t":"모음","pre":"낯을 가리느라 ","a":"어색","b":"어섹","post":"하다"},{"s":2,"u":7,"t":"헷갈리는 말","pre":"","a":"가든지","b":"가던지","post":" 말든지 네"},{"s":2,"u":7,"t":"헷갈리는 말","pre":"말든지 ","a":"네 맘","b":"니 맘","post":"이지"},{"s":2,"u":7,"t":"헷갈리는 말","pre":"","a":"춥던지","b":"춥든지","post":" 동상에 걸려"}];
+
+/*
+  앱 연결(선택): js/game-link.js 에서 window.GAME_HOOKS 를 만들어 주면 반 순위가 켜져요.
+  window.GAME_HOOKS = {
+    me()            -> { class_no, student_no } 또는 null
+    saveScore(score)-> Promise   (이번 판 점수 저장)
+    loadRanking()   -> Promise<[{ student_no, best }]>  (이번 주 우리 반, 점수 높은 순)
+  }
+*/
+(() => {
+  const TOTAL = 24, WRONGS = 13, LIVES = 3;
+  const FALL_START = 10500, FALL_END = 6200, GAP_START = 2600, GAP_END = 1500;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const store = {
+    get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
+    set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+  };
+  const hooks = () => (window.GAME_HOOKS && typeof window.GAME_HOOKS.loadRanking === "function") ? window.GAME_HOOKS : null;
+  let soundOn = store.get("rain-sound", true);
+
+  /* ---------- 소리 ---------- */
+  let ac = null;
+  function tone(f1, f2, dur, type = "sine", vol = .12, delay = 0){
+    if (!soundOn) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === "suspended") ac.resume();
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + delay;
+      o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + .02);
+    } catch(e){}
+  }
+  const sfx = {
+    pop(){ tone(620, 1300, .13); tone(1300, 1800, .08, "triangle", .05, .05); },
+    combo(n){ [0, 1, 2].forEach(i => tone(660 * Math.pow(1.26, i) * (1 + n * .02), 1000, .12, "triangle", .08, i * .06)); },
+    fever(){ [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, .16, "square", .05, i * .08)); },
+    oops(){ tone(300, 160, .25, "square", .05); },
+    land(){ tone(200, 70, .35, "sine", .16); },
+    keep(){ tone(880, 990, .08, "triangle", .04); },
+    tick(){ tone(520, 520, .09, "sine", .08); },
+    go(){ tone(700, 1400, .2, "triangle", .1); },
+    star(i){ tone(700 + i * 220, 1100 + i * 220, .18, "triangle", .09); },
+    fanfare(){ [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, .18, "triangle", .07, i * .1)); }
+  };
+  function soundIcon(){ $("btnSound").textContent = soundOn ? "🔊" : "🔈"; }
+
+  /* ---------- 시작 화면 꾸미기 ---------- */
+  (function decorate(){
+    const art = $("titleArt");
+    ["💧", "💧", "🌧️", "💧", "✨", "💧"].forEach((e, i) => {
+      const s = document.createElement("span");
+      s.className = "fd"; s.textContent = e;
+      s.style.left = [4, 14, 24, 70, 80, 90][i] + "%"; s.style.animationDelay = (i * .43) + "s";
+      art.appendChild(s);
+    });
+    const t = $("bigTitle"), txt = t.textContent; t.innerHTML = "";
+    [...txt].forEach((ch, i) => { const s = document.createElement("span"); s.textContent = ch === " " ? " " : ch; s.style.animationDelay = (i * .1) + "s"; t.appendChild(s); });
+  })();
+
+  /* ---------- 반 순위 ---------- */
+  const MEDAL = ["🥇", "🥈", "🥉"];
+  async function loadRank(){
+    const h = hooks();
+    const box = $("rankBox");
+    if (!h){
+      const best = store.get("rain-best", 0);
+      $("rankList").innerHTML = `<div class="empty">${best ? `🏆 내 최고 점수: <b>${best}점</b>` : "첫 기록을 세워 볼까요?"}</div>`;
+      $("rankMine").textContent = "";
+      return null;
+    }
+    try {
+      const list = (await h.loadRanking()) || [];
+      const me = h.me ? h.me() : null;
+      const ranked = rankify(list);
+      const top = ranked.slice(0, 5);
+      $("rankList").innerHTML = top.length ? top.map(r => `
+        <div class="rk${r.rank === 1 ? " r1" : ""}${me && r.student_no === me.student_no ? " me" : ""}">
+          <div class="md">${MEDAL[r.rank - 1] || r.rank}</div><div class="nm">${esc(r.student_no)}번${me && r.student_no === me.student_no ? " (나)" : ""}</div>
+          <div class="sc">${esc(r.best)}점</div></div>`).join("")
+        : `<div class="empty">이번 주 첫 번째 주인공이 되어 볼까요?</div>`;
+      const mine = me ? ranked.find(r => r.student_no === me.student_no) : null;
+      $("rankMine").innerHTML = mine ? `내 이번 주 최고 기록: <b>${mine.best}점</b> · 우리 반 <b>${mine.rank}등</b>` : (me ? "아직 이번 주 기록이 없어요." : "");
+      return mine;
+    } catch(e){
+      $("rankList").innerHTML = `<div class="empty">순위를 불러오지 못했어요. 게임은 할 수 있어요!</div>`;
+      return null;
+    }
+  }
+  function rankify(list){
+    const s = list.slice().sort((a, b) => b.best - a.best);
+    let rank = 0, prev = null;
+    return s.map((r, i) => { if (r.best !== prev){ rank = i + 1; prev = r.best; } return { ...r, rank }; });
+  }
+
+  /* ---------- 새싹 ---------- */
+  const SPROUT = `<svg class="sprout" viewBox="0 0 52 64" aria-hidden="true">
+    <path d="M26 64V34" stroke="#4E9A3A" stroke-width="4" stroke-linecap="round"/>
+    <path d="M26 36C12 36 4 26 4 14c13 0 22 8 22 22z" fill="#86CC62" stroke="#4E9A3A" stroke-width="2.5"/>
+    <path d="M26 32c0-15 9-26 22-26 0 14-8 26-22 26z" fill="#9CDB76" stroke="#4E9A3A" stroke-width="2.5"/>
+    <g class="smile"><circle cx="15" cy="22" r="2" fill="#2E5A22"/><circle cx="21" cy="25" r="2" fill="#2E5A22"/><circle cx="12" cy="27" r="2.4" fill="#FF9DB5" opacity=".8"/>
+      <circle cx="33" cy="18" r="2" fill="#2E5A22"/><circle cx="40" cy="15" r="2" fill="#2E5A22"/><circle cx="43" cy="20" r="2.4" fill="#FF9DB5" opacity=".8"/></g>
+    <g class="sad"><path d="M13 22l4 2M33 15l5 0" stroke="#3A3A3A" stroke-width="2" stroke-linecap="round"/></g></svg>`;
+
+  /* ---------- 게임 ---------- */
+  let S = null, raf = 0;
+  const field = $("field"), dropsEl = $("drops");
+  function shuffle(a){ for (let i = a.length - 1; i > 0; i--){ const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  function buildQueue(){
+    const bag = shuffle(ITEMS.slice()).slice(0, TOTAL);
+    const kinds = shuffle(Array.from({ length: TOTAL }, (_, i) => i < WRONGS));
+    return bag.map((it, i) => ({ it, wrong: kinds[i] }));
+  }
+
+  function start(){
+    $("confetti").innerHTML = "";
+    S = { q: buildQueue(), spawned: 0, drops: [], score: 0, combo: 0, maxCombo: 0, lives: LIVES,
+          caught: [], missed: [], kept: 0, tappedRight: 0, last: 0, nextAt: 0, paused: true, over: false,
+          lanes: [], feverUntil: 0, feverUsed: 0 };
+    $("score").textContent = "0";
+    $("sprouts").innerHTML = SPROUT.repeat(LIVES);
+    $("flowers").innerHTML = ""; dropsEl.innerHTML = "";
+    field.classList.remove("fever"); $("buddy").src = "images/sejong-smile.png";
+    progress(); show("play"); soundIcon();
+    countdown(() => { S.paused = false; S.last = performance.now(); S.nextAt = S.last + 300; loop(S.last); });
+  }
+
+  function countdown(done){
+    const ov = $("countOv"), n = $("countNum"), seq = ["3", "2", "1", "시작!"];
+    ov.classList.add("on");
+    let i = 0;
+    const step = () => {
+      n.textContent = seq[i]; n.classList.remove("go"); void n.offsetWidth; n.classList.add("go");
+      i < 3 ? sfx.tick() : sfx.go();
+      i++;
+      if (i < seq.length) setTimeout(step, 650);
+      else setTimeout(() => { ov.classList.remove("on"); done(); }, 500);
+    };
+    step();
+  }
+
+  function dims(){
+    const w = field.clientWidth, h = field.clientHeight;
+    const n = Math.max(2, Math.min(4, Math.floor(w / 170)));
+    return { w, h, n, lw: w / n, groundTop: h - 72 };
+  }
+  const prog = () => S.spawned / TOTAL;
+
+  function spawn(now){
+    const d = dims(), q = S.q[S.spawned];
+    const busy = new Set(S.drops.filter(x => x.y < 150).map(x => x.lane));
+    let cand = [...Array(d.n).keys()].filter(i => !busy.has(i) && i !== S.lanes[S.lanes.length - 1]);
+    if (!cand.length) cand = [...Array(d.n).keys()].filter(i => !busy.has(i));
+    if (!cand.length){ S.nextAt = now + 300; return; }
+    const lane = cand[Math.random() * cand.length | 0];
+    S.lanes.push(lane);
+
+    const el = document.createElement("button");
+    el.type = "button"; el.className = "drop";
+    const key = q.wrong ? q.it.b : q.it.a;
+    el.innerHTML = `<span class="body">${esc(q.it.pre)}<span class="key">${esc(key)}</span>${esc(q.it.post)}</span>`;
+    const width = Math.min(d.lw - 14, 230);
+    el.style.width = width + "px";
+    dropsEl.appendChild(el);
+    const x = lane * d.lw + (d.lw - width) / 2;
+    const dr = { el, q, lane, x, y: -el.offsetHeight - 14, h: el.offsetHeight, w: width, done: false, safe: false };
+    el.style.transform = `translate(${x}px, ${dr.y}px)`;
+    el.addEventListener("pointerdown", ev => { ev.preventDefault(); tap(dr); });
+    S.drops.push(dr); S.spawned++; progress();
+    S.nextAt = now + lerp(GAP_START, GAP_END, prog()) * (0.85 + Math.random() * .3);
+  }
+
+  function loop(now){
+    if (!S || S.paused || S.over) return;
+    const dt = Math.min(50, now - S.last); S.last = now;
+    const d = dims();
+    const speed = (d.groundTop + 60) / lerp(FALL_START, FALL_END, prog());
+    if (S.feverUntil && now > S.feverUntil){ S.feverUntil = 0; field.classList.remove("fever"); }
+    if (S.spawned < TOTAL && now >= S.nextAt) spawn(now);
+    for (const dr of S.drops){
+      if (dr.done) continue;
+      dr.y += speed * dt;
+      dr.el.style.transform = `translate(${dr.x}px, ${dr.y}px)`;
+      if (dr.y + dr.h >= d.groundTop + 8) land(dr);
+    }
+    S.drops = S.drops.filter(x => !x.done);
+    if (S.spawned >= TOTAL && !S.drops.length && !S.over) return end();
+    raf = requestAnimationFrame(loop);
+  }
+
+  const center = dr => ({ cx: dr.x + dr.w / 2, cy: dr.y + dr.h / 2 });
+  const fever = () => !!S.feverUntil;
+
+  function tap(dr){
+    if (!S || S.paused || S.over || dr.done || dr.safe) return;
+    const { cx, cy } = center(dr);
+    if (dr.q.wrong){
+      dr.done = true;
+      S.combo++; S.maxCombo = Math.max(S.maxCombo, S.combo);
+      let pts = 10 + (S.combo >= 3 ? 5 : 0);
+      if (fever()) pts *= 2;
+      addScore(pts, cx, cy, fever() ? "#9B7BE8" : "#2F9E6B");
+      S.caught.push(dr.q.it);
+      burst(cx, cy);
+      dr.el.classList.add("pop"); dr.el.style.transform += " scale(1.35)";
+      setTimeout(() => dr.el.remove(), 220);
+      bloom(cx);
+      buddy(S.combo >= 3 ? "clap" : "smile", true);
+      if ([3, 7, 10, 15].includes(S.combo)){ banner(`콤보 ${S.combo}!`, ["멋져요!", "대단해요!", "맞춤법 왕!", "전설이에요!"][[3, 7, 10, 15].indexOf(S.combo)]); sfx.combo(S.combo); }
+      else sfx.pop();
+      if (S.combo === 5 && !fever() && S.feverUsed < 2){
+        S.feverUsed++; S.feverUntil = performance.now() + 7000; field.classList.add("fever");
+        setTimeout(() => { banner("🌈 피버 타임!", "점수 2배"); sfx.fever(); }, 150);
+      }
+      toast(dr.q.it, fever() ? "피버! 점수 2배예요 🌈" : S.combo >= 3 ? `콤보 ${S.combo}! 보너스 +5` : ["잘 찾았어요!", "정확해요!", "눈이 밝아요!"][Math.random() * 3 | 0], "good");
+    } else {
+      dr.safe = true; S.combo = 0; S.tappedRight++;
+      dr.el.classList.add("safe", "nope");
+      addScore(-5, cx, cy, "#E0564A");
+      sfx.oops(); buddy("think", false);
+      toastText("앗, 바른 말이에요!", "바른 말은 그냥 두세요.", "bad");
+    }
+  }
+
+  function land(dr){
+    dr.done = true;
+    const { cx } = center(dr);
+    dr.el.remove();
+    fx("p-puddle", cx - dr.w * .4, dims().groundTop + 2, { width: dr.w * .8 + "px" }, 1200);
+    if (dr.q.wrong){
+      S.missed.push(dr.q.it);
+      S.combo = 0; S.lives--;
+      sfx.land(); buddy("think", false);
+      field.classList.remove("shake"); void field.offsetWidth; field.classList.add("shake");
+      const fl = $("flash"); fl.classList.remove("on"); void fl.offsetWidth; fl.classList.add("on");
+      const sp = $("sprouts").children[S.lives]; if (sp) sp.classList.add("dead");
+      toast(dr.q.it, S.lives > 0 ? `새싹이 시들었어요 🥀 남은 새싹 ${S.lives}개` : "새싹이 모두 시들었어요.", "bad");
+      if (S.lives <= 0){ S.over = true; cancelAnimationFrame(raf); setTimeout(end, 900); }
+    } else if (!dr.safe){
+      S.kept++; addScore(fever() ? 4 : 2, cx, dims().groundTop - 10, "#3E8FD6"); sfx.keep();
+    }
+  }
+
+  /* ---------- 효과 ---------- */
+  function fx(cls, x, y, style = {}, life = 900, text = ""){
+    const e = document.createElement("div");
+    e.className = "fx " + cls; e.style.left = x + "px"; e.style.top = y + "px";
+    Object.assign(e.style, style); if (text) e.textContent = text;
+    field.appendChild(e); setTimeout(() => e.remove(), life);
+    return e;
+  }
+  function burst(x, y){
+    fx("p-ring", x, y, { borderColor: fever() ? "#9B7BE8" : "#F5B82E" }, 460);
+    const emos = fever() ? ["🌈", "💜", "⭐", "✨", "💖", "🌟"] : ["⭐", "✨", "💖", "🌸", "💧", "🌟"];
+    const n = fever() ? 14 : 10;
+    for (let i = 0; i < n; i++){
+      const a = (Math.PI * 2 * i) / n + Math.random() * .4, r = 55 + Math.random() * 45;
+      const e = fx("p-emo", x, y, {}, 820, emos[i % emos.length]);
+      e.style.setProperty("--dx", Math.cos(a) * r + "px"); e.style.setProperty("--dy", Math.sin(a) * r + "px");
+    }
+  }
+  function bloom(x){
+    const fl = $("flowers");
+    if (fl.children.length > 40) fl.firstChild.remove();
+    const f = document.createElement("span");
+    f.className = "flower"; f.textContent = ["🌼", "🌷", "🌸", "🌻", "🌺"][Math.random() * 5 | 0];
+    f.style.left = Math.max(4, Math.min(field.clientWidth - 30, x - 12 + (Math.random() * 30 - 15))) + "px";
+    f.style.fontSize = (20 + Math.random() * 8) + "px";
+    fl.appendChild(f);
+  }
+  function addScore(n, x, y, color){
+    S.score = Math.max(0, S.score + n);
+    $("score").textContent = S.score;
+    const sb = $("scoreBox"); sb.classList.remove("bump"); void sb.offsetWidth; if (n > 0) sb.classList.add("bump");
+    fx("p-float", x, y - 20, { color }, 900, (n > 0 ? "+" : "") + n);
+  }
+  function banner(big, small){
+    const b = $("banner");
+    b.innerHTML = `${esc(big)}<small>${esc(small)}</small>`;
+    b.classList.remove("on"); void b.offsetWidth; b.classList.add("on");
+  }
+  let bt = 0;
+  function buddy(face, jump){
+    const b = $("buddy");
+    b.src = `images/sejong-${face}.png`;
+    if (jump){ b.classList.remove("jump"); void b.offsetWidth; b.classList.add("jump"); }
+    clearTimeout(bt); bt = setTimeout(() => { b.src = "images/sejong-smile.png"; }, 1300);
+  }
+  let tt = 0;
+  function toast(it, msg, kind){
+    $("toastFix").innerHTML = `<s>${esc(it.b)}</s> → <b>${esc(it.a)}</b><span class="tag">${esc(it.t)}</span>`;
+    $("toastMsg").textContent = msg; popToast(kind);
+  }
+  function toastText(title, msg, kind){ $("toastFix").textContent = title; $("toastMsg").textContent = msg; popToast(kind); }
+  function popToast(kind){
+    const t = $("toast"); t.className = "toast on " + (kind || "");
+    clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 2000);
+  }
+  function progress(){
+    const n = S ? S.spawned : 0;
+    $("progBar").style.width = (n / TOTAL * 100) + "%";
+    $("progText").textContent = `${n} / ${TOTAL}`;
+  }
+  function confetti(n){
+    const box = $("confetti"), colors = ["#FF8FB1", "#F5B82E", "#5BC98A", "#5AAEEB", "#9B7BE8", "#FF7A59"];
+    for (let i = 0; i < n; i++){
+      const c = document.createElement("div");
+      c.className = "cf"; c.style.left = Math.random() * 100 + "vw"; c.style.background = colors[i % colors.length];
+      c.style.setProperty("--dx", (Math.random() * 160 - 80) + "px"); c.style.setProperty("--r", (Math.random() * 1080 - 540) + "deg");
+      c.style.animationDuration = (2.2 + Math.random() * 1.8) + "s"; c.style.animationDelay = (Math.random() * .8) + "s";
+      if (i % 3 === 0) c.style.borderRadius = "50%";
+      box.appendChild(c);
+    }
+    setTimeout(() => box.innerHTML = "", 5000);
+  }
+
+  /* ---------- 멈춤 ---------- */
+  function pause(){
+    if (!S || S.paused || S.over) return;
+    S.paused = true; S.pausedAt = performance.now(); cancelAnimationFrame(raf); $("pauseOv").classList.add("on");
+  }
+  function resume(){
+    if (!S || S.over) return;
+    $("pauseOv").classList.remove("on");
+    const now = performance.now(), gap = now - (S.pausedAt || now);
+    S.nextAt += gap; if (S.feverUntil) S.feverUntil += gap;
+    S.paused = false; S.last = now; loop(now);
+  }
+
+  /* ---------- 끝 ---------- */
+  async function end(){
+    if (!S || S.ended) return;
+    S.ended = true; S.over = true; cancelAnimationFrame(raf);
+    S.drops.forEach(d => d.el.remove()); S.drops = [];
+    field.classList.remove("fever");
+    const wrongSeen = S.caught.length + S.missed.length;
+    const rate = wrongSeen ? S.caught.length / wrongSeen : 0;
+    const finished = S.lives > 0;
+    const stars = !finished ? 1 : rate >= .9 && S.tappedRight <= 1 ? 3 : rate >= .7 ? 2 : 1;
+    const best = store.get("rain-best", 0); if (S.score > best) store.set("rain-best", S.score);
+
+    $("resImg").src = finished ? "images/sejong-clap.png" : "images/sejong-think.png";
+    $("stars").innerHTML = [1, 2, 3].map(i => `<span class="${i <= stars ? "" : "off"}">⭐</span>`).join("");
+    $("resTitle").textContent = !finished ? "새싹이 모두 시들었어요. 다시 지켜 볼까요?" : stars === 3 ? "맞춤법 박사예요! 🎉" : stars === 2 ? "아주 잘했어요! 👏" : "끝까지 해냈어요! 🌱";
+    $("resScore").textContent = S.score + "점";
+    $("resRank").textContent = "";
+    $("stCaught").textContent = `${S.caught.length}/${wrongSeen}`;
+    $("stCombo").textContent = S.maxCombo;
+    $("stSprout").textContent = S.lives > 0 ? "🌱".repeat(S.lives) : "0";
+
+    const cnt = {}; S.missed.forEach(i => cnt[i.t] = (cnt[i.t] || 0) + 1);
+    const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+    $("tip").innerHTML = top
+      ? `<b>📌 ${esc(top[0])}</b>에서 ${top[1]}개를 놓쳤어요.<br>아래 바른 말을 소리 내어 한 번씩 읽어 보고, AI 문제 풀기에서 이 유형을 더 연습해 봐요.`
+      : `<b>📌 틀린 말을 하나도 놓치지 않았어요!</b><br>정말 대단해요. 한 번 더 해서 최고 점수에 도전해 볼까요?`;
+    const row = (it, miss) => `<div class="row${miss ? " miss" : ""}"><div class="mk">${miss ? "💧" : "✅"}</div>
+      <div class="tx"><s>${esc(it.b)}</s> → <b>${esc(it.a)}</b><span class="tag">${esc(it.t)}</span><br>
+      <span style="color:var(--ink-2);font-size:15px">${esc(it.pre)}${esc(it.a)}${esc(it.post)}</span></div></div>`;
+    $("resList").innerHTML =
+      (S.missed.length ? `<h3>💧 놓친 틀린 말</h3>` + S.missed.map(i => row(i, true)).join("") : "") +
+      (S.caught.length ? `<h3>✅ 잡은 틀린 말</h3>` + S.caught.map(i => row(i, false)).join("") : "");
+
+    show("result"); window.scrollTo(0, 0);
+    [...$("stars").children].forEach((s, i) => setTimeout(() => { s.classList.add("in"); if (i < stars) sfx.star(i); }, 300 + i * 320));
+    if (finished){ setTimeout(() => { confetti(stars === 3 ? 120 : 70); if (stars >= 2) sfx.fanfare(); }, 300 + 3 * 320); }
+
+    const result = { score: S.score, stars, caught: S.caught.length, missed: S.missed.length, kept: S.kept,
+      maxCombo: S.maxCombo, tappedRight: S.tappedRight, lives: S.lives,
+      missedItems: S.missed.map(i => ({ correct: i.a, wrong: i.b, type: i.t })) };
+    try { window.dispatchEvent(new CustomEvent("spelling-rain-end", { detail: result })); } catch(e){}
+
+    const h = hooks();
+    if (h && typeof h.saveScore === "function"){
+      $("resRank").textContent = "우리 반 순위 확인 중…";
+      try {
+        await h.saveScore(S.score);
+        const mine = await loadRank();
+        $("resRank").textContent = mine ? (mine.best > S.score ? `🏆 이번 주 우리 반 ${mine.rank}등 · 내 최고 ${mine.best}점` : `🏆 이번 주 우리 반 ${mine.rank}등!`) : "";
+        if (mine && mine.rank <= 3 && mine.best === S.score && finished) confetti(60);
+      } catch(e){ $("resRank").textContent = "점수를 저장하지 못했어요. 다음 판에 다시 저장돼요."; }
+    } else {
+      $("resRank").textContent = S.score >= best && S.score > 0 ? "🏆 내 최고 점수를 새로 세웠어요!" : "";
+    }
+  }
+
+  function show(id){
+    ["start", "play", "result"].forEach(s => $(s).classList.toggle("on", s === id));
+    $("btnBack").onclick = id === "play" ? (e => { e.preventDefault(); quit(); }) : id === "result" ? (e => { e.preventDefault(); quit(); }) : null;
+  }
+  function quit(){
+    if (S){ S.over = true; cancelAnimationFrame(raf); S.drops.forEach(d => d.el.remove()); }
+    $("pauseOv").classList.remove("on"); $("countOv").classList.remove("on");
+    S = null; show("start"); loadRank();
+  }
+
+  $("btnStart").onclick = start;
+  $("btnAgain").onclick = start;
+  $("btnPause").onclick = pause;
+  $("btnResume").onclick = resume;
+  $("btnQuit").onclick = quit;
+  $("btnSound").onclick = () => { soundOn = !soundOn; store.set("rain-sound", soundOn); soundIcon(); };
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+  window.addEventListener("blur", pause);
+  if (document.readyState === "complete") loadRank(); else window.addEventListener("load", loadRank);
+})();
+</script>
+</body>
+</html>
