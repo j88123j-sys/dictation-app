@@ -194,6 +194,10 @@ const Exam = {
     this.overlayEl.innerHTML = `
       <div class="exam-container">
         ${this.renderExamTopbar(`📸 ${this.escapeHtml(unitData.semester)} ${unitData.unit_no}단원 공책 사진 찍기`)}
+        <div class="guide-banner" style="margin-bottom: 16px;">
+          <span class="guide-icon">👩‍🏫</span>
+          <span>선생님이 불러 준 받아쓰기를 공책에 쓰고 사진을 찍어 보내요</span>
+        </div>
         <div class="photo-preview-card">
           <h2 style="font-family:'Jua',sans-serif; font-size:28px; color:var(--dancheong-blue); margin-bottom:12px;">
             공책에 쓴 시험지를 사진으로 찍어 주세요

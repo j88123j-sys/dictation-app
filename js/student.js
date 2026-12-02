@@ -545,7 +545,9 @@ function renderUnitButtons() {
           currentUnitSentences = allSentences.filter(
             s => s.semester === unitObj.semester && s.unit_no === unitObj.unit_no
           ).sort((a, b) => a.sentence_no - b.sentence_no);
-          openPhotoModeSelect();
+          if (window.Exam) {
+            Exam.startPhotoDirect(selectedUnit, currentUnitSentences);
+          }
         } else if (preferredSubmitMode === "typed") {
           onSelectUnit(unitObj);
         } else {
@@ -1571,7 +1573,11 @@ function setupEventListeners() {
     backToUnitsFromMethod.addEventListener("click", () => startUnitSelection(preferredSubmitMode));
   }
   if (btnChoosePhoto) {
-    btnChoosePhoto.addEventListener("click", openPhotoModeSelect);
+    btnChoosePhoto.addEventListener("click", () => {
+      if (window.Exam && selectedUnit) {
+        Exam.startPhotoDirect(selectedUnit, currentUnitSentences);
+      }
+    });
   }
   if (btnChooseTyped) {
     btnChooseTyped.addEventListener("click", () => {
