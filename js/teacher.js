@@ -97,6 +97,8 @@ const modalReviewLinesContainer = document.getElementById("modal-review-lines-co
 
 // 교사 3단 메뉴 & 하위 화면 전환 요소
 const btnTeacherBackMenu = document.getElementById("btn-teacher-back-menu");
+const btnTeacherHome = document.getElementById("btn-teacher-home");
+let currentTeacherView = "menu";
 const teacherHomeMenu = document.getElementById("teacher-home-menu");
 const teacherHeroPendingBtn = document.getElementById("teacher-hero-pending-btn");
 const heroPendingCount = document.getElementById("hero-pending-count");
@@ -134,6 +136,7 @@ function checkTeacherSession() {
 function showLogin() {
   loginSection.classList.remove("hidden");
   dashboardSection.classList.add("hidden");
+  if (btnTeacherBackMenu) btnTeacherBackMenu.classList.add("hidden");
   closeKeypad();
 }
 
@@ -147,6 +150,7 @@ function showDashboard() {
 
 // 교사 화면 뷰 전환 ("menu" | "photos" | "types" | "students" | "ai")
 function showTeacherView(viewName) {
+  currentTeacherView = viewName || "menu";
   const views = [teacherHomeMenu, teacherViewPhotos, teacherViewTypes, teacherViewStudents, teacherViewAi];
   views.forEach(v => {
     if (v) v.classList.add("hidden");
@@ -310,9 +314,19 @@ async function submitTeacherPin() {
 // 5. 대시보드 이벤트 및 데이터 조회
 // ==========================================
 function setupDashboardEvents() {
-  // 교사 메뉴 3단 버튼 이동
+  // 교사 메뉴 상단 바: 왼쪽 [← 뒤로], 오른쪽 [🏠 처음으로]
   if (btnTeacherBackMenu) {
     btnTeacherBackMenu.addEventListener("click", () => showTeacherView("menu"));
+  }
+  if (btnTeacherHome) {
+    btnTeacherHome.addEventListener("click", () => {
+      const isLoggedOut = dashboardSection.classList.contains("hidden");
+      if (isLoggedOut || currentTeacherView === "menu") {
+        window.location.href = "index.html";
+      } else {
+        showTeacherView("menu");
+      }
+    });
   }
   if (teacherHeroPendingBtn) {
     teacherHeroPendingBtn.addEventListener("click", () => showTeacherView("photos"));

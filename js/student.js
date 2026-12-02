@@ -13,6 +13,7 @@ let currentUnitSentences = [];   // 현재 단원의 10개 문장
 let selectedSentenceNos = new Set(); // 고른 틀린 문장 번호들
 let submittedUnitMap = new Map(); // 이미 제출한 단원 맵 (pending/confirmed)
 let preferredSubmitMode = "choose"; // "photo" | "typed" | "choose"
+let currentViewId = "class-select-section";
 let myExamSubmissions = [];      // 내 성적 시험 목록
 let myExamLinesByExamId = new Map(); // 내 성적 시험별 줄 데이터
 let studentScoreChartInstance = null; // 내 성적 꺾은선 그래프 인스턴스
@@ -34,8 +35,10 @@ const ERROR_HELP_TEXT = {
 const studentNavBar = document.getElementById("student-nav-bar");
 const navClassNo = document.getElementById("nav-class-no");
 const navStudentNo = document.getElementById("nav-student-no");
+const btnStudentBack = document.getElementById("btn-student-back");
 const btnToMenu = document.getElementById("btn-to-menu");
 const btnLogout = document.getElementById("btn-logout");
+const dailyPracticeBanner = document.getElementById("daily-practice-banner");
 
 const sejongImg = document.getElementById("sejong-img");
 const sejongBubbleText = document.getElementById("sejong-bubble-text");
@@ -166,6 +169,7 @@ function setSejong(imageName, bubbleText, guideGuide) {
 
 // 화면 전환 함수
 function showView(viewId) {
+  currentViewId = viewId;
   const views = [
     savedUserSection,
     classSelectSection,
@@ -200,17 +204,25 @@ function showView(viewId) {
     }
   }
 
-  // 상단 네비게이션 바 제어
+  // 왼쪽 위 [← 뒤로] 버튼 제어: 첫 화면(saved-user, class-select, student-menu)에서는 숨김
+  const isFirstScreen = (
+    viewId === "saved-user-section" ||
+    viewId === "class-select-section" ||
+    viewId === "student-menu-section"
+  );
+  if (btnStudentBack) {
+    if (isFirstScreen) {
+      btnStudentBack.classList.add("hidden");
+    } else {
+      btnStudentBack.classList.remove("hidden");
+    }
+  }
+
+  // 로그인 상태 배지 바 제어
   if (currentUser) {
     navClassNo.textContent = currentUser.classNo;
     navStudentNo.textContent = currentUser.studentNo;
     studentNavBar.classList.remove("hidden");
-    // 메뉴 화면일 때는 '메뉴로' 버튼 숨기고, 다른 하위 화면일 때는 보이기
-    if (viewId === "student-menu-section") {
-      btnToMenu.classList.add("hidden");
-    } else {
-      btnToMenu.classList.remove("hidden");
-    }
   } else {
     studentNavBar.classList.add("hidden");
   }
@@ -337,6 +349,49 @@ async function submitPin() {
 function openStudentMenu() {
   setSejong("sejong-smile.png", "반갑구나! 오늘 할 공부를 골라 보아라.", "오늘 할 공부를 골라 보세요");
   showView("student-menu-section");
+  loadDailyPracticeStatus();
+}
+
+// 오늘 남은 연습 문제 수 조회 (practice_results, 하루 5문제 기준, attempt 1만 집계)
+async function loadDailyPracticeStatus() {
+  if (!dailyPracticeBanner || !currentUser || !currentUser.classNo || !currentUser.studentNo) return;
+
+  const DAILY_GOAL = 5;
+  dailyPracticeBanner.classList.remove("is-done");
+  dailyPracticeBanner.textContent = "🌱 오늘 연습 확인 중...";
+
+  try {
+    const now = new Date();
+    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startIso = startOfDay.toISOString();
+
+    const { data, error } = await supabaseClient
+      .from("practice_results")
+      .select("id, attempt")
+      .eq("class_no", currentUser.classNo)
+      .eq("student_no", currentUser.studentNo)
+      .gte("practiced_at", startIso);
+
+    if (error) {
+      console.warn("오늘 연습 조회 오류:", error);
+      dailyPracticeBanner.textContent = `🌱 오늘 연습 ${DAILY_GOAL}문제 남았어요`;
+      return;
+    }
+
+    // 다시 도전(attempt 2 이상)은 빼고 처음 푼 문제(attempt === 1 또는 null)만 세기
+    const firstAttemptCount = (data || []).filter(row => row.attempt === 1 || row.attempt === null || row.attempt === undefined).length;
+    const remaining = Math.max(0, DAILY_GOAL - firstAttemptCount);
+
+    if (remaining === 0) {
+      dailyPracticeBanner.textContent = "오늘 연습 끝! 👏";
+      dailyPracticeBanner.classList.add("is-done");
+    } else {
+      dailyPracticeBanner.textContent = `🌱 오늘 연습 ${remaining}문제 남았어요`;
+    }
+  } catch (err) {
+    console.warn("오늘 연습 조회 예외:", err);
+    dailyPracticeBanner.textContent = `🌱 오늘 연습 ${DAILY_GOAL}문제 남았어요`;
+  }
 }
 
 
@@ -1428,8 +1483,48 @@ function setupEventListeners() {
     showView("class-select-section");
   });
 
-  // 상단 학생 메뉴 버튼
-  btnToMenu.addEventListener("click", openStudentMenu);
+  // 상단 왼쪽 [← 뒤로] 버튼
+  if (btnStudentBack) {
+    btnStudentBack.addEventListener("click", () => {
+      if (currentViewId === "number-select-section") {
+        setSejong("sejong-smile.png", "어서 오너라! 몇 반 누구인지 골라 보렴.", "우리 반을 먼저 눌러 주세요");
+        showView("class-select-section");
+      } else if (currentViewId === "score-detail-section") {
+        openMyScores();
+      } else if (currentViewId === "sentence-input-section") {
+        showView("wrong-num-section");
+      } else if (currentViewId === "wrong-num-section" || currentViewId === "submit-method-section") {
+        startUnitSelection(preferredSubmitMode);
+      } else if (currentViewId === "photo-mode-section") {
+        if (preferredSubmitMode === "photo") {
+          startUnitSelection("photo");
+        } else if (selectedUnit) {
+          openSubmitMethodSelect(selectedUnit);
+        } else {
+          openStudentMenu();
+        }
+      } else {
+        openStudentMenu();
+      }
+    });
+  }
+
+  // 상단 오른쪽 [🏠 처음으로] 버튼
+  if (btnToMenu) {
+    btnToMenu.addEventListener("click", () => {
+      const isMenuOrLogin = (
+        currentViewId === "student-menu-section" ||
+        currentViewId === "saved-user-section" ||
+        currentViewId === "class-select-section" ||
+        currentViewId === "number-select-section"
+      );
+      if (isMenuOrLogin) {
+        window.location.href = "index.html";
+      } else {
+        openStudentMenu();
+      }
+    });
+  }
 
   // 학생 메뉴 1: 📸 교실 시험 공책 내기 (사진 제출 흐름)
   btnMenuWrite.addEventListener("click", () => startUnitSelection("photo"));

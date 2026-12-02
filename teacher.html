@@ -22,6 +22,12 @@
       <p class="cheer-text">기초부터 차근차근, 실력을 키워봐요</p>
     </header>
 
+    <!-- 상단 공통 네비게이션 바 (왼쪽: ← 뒤로, 오른쪽: 🏠 처음으로) -->
+    <div id="teacher-top-nav" class="app-top-nav">
+      <button id="btn-teacher-back-menu" class="btn-top-back hidden" type="button">← 뒤로</button>
+      <button id="btn-teacher-home" class="btn-top-home" type="button">🏠 처음으로</button>
+    </div>
+
     <!-- =========================================
          1. 교사 들어오기 화면 (반 선택 & 6자리 암호)
          ========================================= -->
@@ -93,9 +99,6 @@
           <span class="badge-class"><span id="dash-class-no">1</span>반</span>
         </div>
         <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-          <button id="btn-teacher-back-menu" class="btn-teacher-back hidden" type="button">
-            ◀ 교사 메뉴로
-          </button>
           <button id="btn-start-exam-teacher" class="btn-primary-large" style="padding: 10px 20px; font-size: 18px; background-color: var(--dancheong-red, #c53c32); width: auto;">
             📢 받아쓰기 시험 진행
           </button>

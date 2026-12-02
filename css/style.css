@@ -2973,17 +2973,18 @@ button,
 .practice-menu-card {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
+  justify-content: flex-start;
+  align-items: stretch;
   width: 100%;
-  min-height: 72px;
-  padding: 12px 14px;
+  min-height: 140px;
+  padding: 0;
   background-color: #FFFFFF;
   border: 2px solid #DDD6FE;
   border-radius: var(--radius-md);
   text-decoration: none;
   text-align: left;
   cursor: pointer;
+  overflow: hidden;
   transition: all 0.15s;
   box-shadow: 0 2px 6px rgba(109, 40, 217, 0.08);
 }
@@ -2998,6 +2999,40 @@ button,
   background-color: #FAF8FF;
   border-style: dashed;
   border-color: #C4B5FD;
+}
+
+.practice-card-top {
+  width: 100%;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36px;
+  line-height: 1;
+}
+
+.practice-card-top.tone-listen {
+  background-color: #DBEAFE;
+}
+
+.practice-card-top.tone-ai {
+  background-color: #FEF3C7;
+}
+
+.practice-card-top.tone-study {
+  background-color: #DCFCE7;
+}
+
+.practice-card-top.tone-game {
+  background-color: #EDE9FE;
+}
+
+.practice-card-bottom {
+  padding: 10px 12px 12px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .practice-menu-card-title {
@@ -3016,6 +3051,75 @@ button,
   color: var(--text-sub);
   line-height: 1.35;
   word-break: keep-all;
+}
+
+/* 통일된 상단 뒤로 / 처음으로 바 (학생·교사 공통) */
+.app-top-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.btn-top-back,
+.btn-top-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 16px;
+  font-family: 'Jua', sans-serif;
+  font-size: 18px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.btn-top-back {
+  background-color: #FFFFFF;
+  color: var(--text-main);
+  border: 2px solid #CBD5E1;
+}
+
+.btn-top-back:hover {
+  background-color: #F1F5F9;
+  border-color: #94A3B8;
+}
+
+.btn-top-home {
+  margin-left: auto;
+  background-color: var(--dancheong-yellow-soft);
+  color: #854D0E;
+  border: 2px solid #FDE68A;
+}
+
+.btn-top-home:hover {
+  background-color: #FEF08A;
+  transform: translateY(-1px);
+}
+
+/* 오늘 남은 연습 배너 */
+.daily-practice-banner {
+  background: linear-gradient(135deg, #EFF6FF 0%, #F5F3FF 100%);
+  border: 2px solid #C4B5FD;
+  color: #4C1D95;
+  border-radius: var(--radius-md);
+  padding: 10px 16px;
+  font-family: 'Jua', sans-serif;
+  font-size: 20px;
+  text-align: center;
+  margin-bottom: 16px;
+  word-break: keep-all;
+}
+
+.daily-practice-banner.is-done {
+  background: linear-gradient(135deg, #ECFDF5 0%, #F0FDF4 100%);
+  border-color: #86EFAC;
+  color: #166534;
 }
 
 /* 3. 아래 테두리만 있는 작은 버튼 (내 성적 보기) */

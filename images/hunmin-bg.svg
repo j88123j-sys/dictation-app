@@ -3,7 +3,7 @@
     <style>
       .h-char {
         fill: #8B6F47;
-        opacity: 0.17;
+        opacity: 0.08;
         font-family: 'Noto Serif KR', 'Batang', '바탕', 'Nanum Myeongjo', serif;
         font-weight: bold;
         text-anchor: middle;
@@ -12,7 +12,7 @@
       .v-line {
         stroke: #8B6F47;
         stroke-width: 0.8;
-        opacity: 0.08;
+        opacity: 0.04;
         stroke-dasharray: 6 6;
       }
     </style>
