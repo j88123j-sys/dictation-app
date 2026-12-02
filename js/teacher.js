@@ -92,7 +92,23 @@ const btnConfirmReviewDone = document.getElementById("btn-confirm-review-done");
 const modalReviewPhoto = document.getElementById("modal-review-photo");
 const modalReviewSubinfo = document.getElementById("modal-review-subinfo");
 const modalConfirmedScore = document.getElementById("modal-confirmed-score");
+const modalTempScoreBadge = document.getElementById("modal-temp-score-badge");
 const modalReviewLinesContainer = document.getElementById("modal-review-lines-container");
+
+// 교사 3단 메뉴 & 하위 화면 전환 요소
+const btnTeacherBackMenu = document.getElementById("btn-teacher-back-menu");
+const teacherHomeMenu = document.getElementById("teacher-home-menu");
+const teacherHeroPendingBtn = document.getElementById("teacher-hero-pending-btn");
+const heroPendingCount = document.getElementById("hero-pending-count");
+const teacherHeroEmptyBox = document.getElementById("teacher-hero-empty-box");
+const btnTeacherViewTypes = document.getElementById("btn-teacher-view-types");
+const btnTeacherViewStudents = document.getElementById("btn-teacher-view-students");
+const btnTeacherViewAi = document.getElementById("btn-teacher-view-ai");
+
+const teacherViewPhotos = document.getElementById("teacher-view-photos");
+const teacherViewTypes = document.getElementById("teacher-view-types");
+const teacherViewStudents = document.getElementById("teacher-view-students");
+const teacherViewAi = document.getElementById("teacher-view-ai");
 
 
 // ==========================================
@@ -125,7 +141,38 @@ function showDashboard() {
   loginSection.classList.add("hidden");
   dashboardSection.classList.remove("hidden");
   dashClassNo.textContent = teacherClassNo;
+  showTeacherView("menu");
   fetchClassData();
+}
+
+// 교사 화면 뷰 전환 ("menu" | "photos" | "types" | "students" | "ai")
+function showTeacherView(viewName) {
+  const views = [teacherHomeMenu, teacherViewPhotos, teacherViewTypes, teacherViewStudents, teacherViewAi];
+  views.forEach(v => {
+    if (v) v.classList.add("hidden");
+  });
+
+  if (viewName === "photos" && teacherViewPhotos) {
+    teacherViewPhotos.classList.remove("hidden");
+  } else if (viewName === "types" && teacherViewTypes) {
+    teacherViewTypes.classList.remove("hidden");
+  } else if (viewName === "students" && teacherViewStudents) {
+    teacherViewStudents.classList.remove("hidden");
+  } else if (viewName === "ai" && teacherViewAi) {
+    teacherViewAi.classList.remove("hidden");
+  } else if (teacherHomeMenu) {
+    teacherHomeMenu.classList.remove("hidden");
+  }
+
+  if (btnTeacherBackMenu) {
+    if (viewName === "menu") {
+      btnTeacherBackMenu.classList.add("hidden");
+    } else {
+      btnTeacherBackMenu.classList.remove("hidden");
+    }
+  }
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 
@@ -263,12 +310,31 @@ async function submitTeacherPin() {
 // 5. 대시보드 이벤트 및 데이터 조회
 // ==========================================
 function setupDashboardEvents() {
+  // 교사 메뉴 3단 버튼 이동
+  if (btnTeacherBackMenu) {
+    btnTeacherBackMenu.addEventListener("click", () => showTeacherView("menu"));
+  }
+  if (teacherHeroPendingBtn) {
+    teacherHeroPendingBtn.addEventListener("click", () => showTeacherView("photos"));
+  }
+  if (btnTeacherViewTypes) {
+    btnTeacherViewTypes.addEventListener("click", () => showTeacherView("types"));
+  }
+  if (btnTeacherViewStudents) {
+    btnTeacherViewStudents.addEventListener("click", () => showTeacherView("students"));
+  }
+  if (btnTeacherViewAi) {
+    btnTeacherViewAi.addEventListener("click", () => showTeacherView("ai"));
+  }
+
   // 나가기 버튼
-  teacherLogoutBtn.addEventListener("click", () => {
-    Session.clearTeacher();
-    teacherClassNo = null;
-    showLogin();
-  });
+  if (teacherLogoutBtn) {
+    teacherLogoutBtn.addEventListener("click", () => {
+      Session.clearTeacher();
+      teacherClassNo = null;
+      showLogin();
+    });
+  }
 
   // 기간 선택 버튼들
   periodButtons.forEach(btn => {
@@ -1070,18 +1136,30 @@ async function fetchPendingExamSubmissions() {
   }
 }
 
-// 사진 제출 대기 테이블 렌더링
+// 사진 제출 대기 테이블 렌더링 & 교사 첫 화면 맨 위 버튼 상태 반영
 function renderPendingSubmissionsTable(subs) {
   pendingExamSubmissions = subs;
   if (badgePhotoCount) {
     badgePhotoCount.textContent = `${subs.length}건`;
+  }
+  if (heroPendingCount) {
+    heroPendingCount.textContent = subs.length;
+  }
+  if (teacherHeroPendingBtn && teacherHeroEmptyBox) {
+    if (subs.length > 0) {
+      teacherHeroPendingBtn.classList.remove("hidden");
+      teacherHeroEmptyBox.classList.add("hidden");
+    } else {
+      teacherHeroPendingBtn.classList.add("hidden");
+      teacherHeroEmptyBox.classList.remove("hidden");
+    }
   }
 
   if (subs.length === 0) {
     photoPendingTbody.innerHTML = `
       <tr>
         <td colspan="6" class="empty-state">
-          확인 대기 중인 공책 사진 제출이 없습니다. ✨
+          확인할 공책이 없어요 👍
         </td>
       </tr>
     `;
@@ -1106,6 +1184,9 @@ function renderPendingSubmissionsTable(subs) {
 
     const createdStr = sub.created_at ? sub.created_at.replace("T", " ").slice(0, 16) : "-";
     const aiScoreStr = typeof sub.ai_score === "number" ? `${sub.ai_score} / 10` : "-";
+    const tempScoreBadge = (sub.status !== "confirmed")
+      ? `<span class="ai-temp-score-badge">AI 임시 점수</span>`
+      : "";
 
     return `
       <tr>
@@ -1115,7 +1196,12 @@ function renderPendingSubmissionsTable(subs) {
           ${sub.semester}학기 ${sub.unit_no}단원
           ${noPhotoBadge}
         </td>
-        <td style="font-weight: 700; color: #1E3A8A;">${aiScoreStr}</td>
+        <td style="font-weight: 700; color: #1E3A8A;">
+          <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+            <span>${aiScoreStr}</span>
+            ${tempScoreBadge}
+          </div>
+        </td>
         <td>${attentionBadge}</td>
         <td style="text-align: center;">
           <div class="photo-action-group">
@@ -1219,10 +1305,17 @@ async function openExamReviewModal(submissionId) {
   }
   currentReviewSubmission = sub;
 
-  // 2) 모달 헤더 정보 표시
+  // 2) 모달 헤더 정보 표시 (확인 전이면 'AI 임시 점수' 표시, 확인 완료 후에는 숨김)
   const createdStr = sub.created_at ? sub.created_at.replace("T", " ").slice(0, 16) : "";
   modalReviewSubinfo.textContent = `(${sub.student_no}번 학생 / ${sub.semester}학기 ${sub.unit_no}단원 / ${createdStr})`;
   modalConfirmedScore.textContent = `계산 중...`;
+  if (modalTempScoreBadge) {
+    if (sub.status === "confirmed") {
+      modalTempScoreBadge.classList.add("hidden");
+    } else {
+      modalTempScoreBadge.classList.remove("hidden");
+    }
+  }
 
   // 3) 공책 사진 불러오기 (Storage Signed URL 발급) 또는 사진 없음 안내 표시
   modalReviewPhoto.src = "";
@@ -1613,6 +1706,10 @@ async function confirmExamReviewDone() {
       } catch (delErr) {
         console.warn("Storage 사진 삭제 예외:", delErr);
       }
+    }
+
+    if (modalTempScoreBadge) {
+      modalTempScoreBadge.classList.add("hidden");
     }
 
     alert(`확인이 완료되었습니다! 🎉\n${sub.student_no}번 학생 점수: ${correctCount * 10}점\n(틀린 문제는 우리 반 오답 분석에 반영되었습니다.)`);

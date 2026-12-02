@@ -93,269 +93,340 @@
           <span class="badge-class"><span id="dash-class-no">1</span>반</span>
         </div>
         <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-          <button id="btn-start-exam-teacher" class="btn-primary-large" style="padding: 10px 20px; font-size: 18px; background-color: var(--dancheong-red, #c53c32);">
+          <button id="btn-teacher-back-menu" class="btn-teacher-back hidden" type="button">
+            ◀ 교사 메뉴로
+          </button>
+          <button id="btn-start-exam-teacher" class="btn-primary-large" style="padding: 10px 20px; font-size: 18px; background-color: var(--dancheong-red, #c53c32); width: auto;">
             📢 받아쓰기 시험 진행
           </button>
-          <button id="teacher-logout-btn" class="btn-logout">🚪 나가기</button>
         </div>
       </div>
 
-      <!-- 기간 선택 바 -->
-      <div class="period-bar">
-        <span class="period-title">📅 분석 기간</span>
-        <div class="period-buttons">
-          <button class="period-btn active" data-period="7d">최근 7일</button>
-          <button class="period-btn" data-period="month">이번 달</button>
-          <button class="period-btn" data-period="all">전체</button>
-        </div>
-      </div>
-
-      <!-- 요약 통계 카드 -->
-      <div class="summary-grid">
-        <div class="summary-card">
-          <span class="summary-label">총 발견된 오류</span>
-          <span class="summary-value" id="stat-total-errors">0건</span>
-        </div>
-        <div class="summary-card">
-          <span class="summary-label">오답 기록 학생</span>
-          <span class="summary-value" id="stat-students-count">0명</span>
-        </div>
-        <div class="summary-card">
-          <span class="summary-label">선생님 확인 필요</span>
-          <span class="summary-value warning" id="stat-unconfirmed-count">0건</span>
-        </div>
-      </div>
-
-      <!-- 2.5 📸 사진 제출 확인 카드 (8-3) -->
-      <div class="dash-card">
-        <div class="dash-card-header">
-          <h3 class="dash-card-title">
-            📸 사진 제출 확인
-            <span id="badge-photo-count" class="badge-class" style="background:#fee2e2; color:#dc2626; font-size:13px;">0건</span>
-          </h3>
-          <span style="font-size: 14px; color: #64748b;">학생들이 공책 사진으로 제출한 시험을 확인하고 점수를 확정해 주세요.</span>
-        </div>
-
-        <div style="overflow-x: auto;">
-          <table class="check-table">
-            <thead>
-              <tr>
-                <th style="width: 100px;">제출 일시</th>
-                <th style="width: 70px;">번호</th>
-                <th>단원</th>
-                <th style="width: 110px;">AI 잠정 점수</th>
-                <th style="width: 120px;">주의 표시</th>
-                <th style="width: 130px; text-align: center;">검토</th>
-              </tr>
-            </thead>
-            <tbody id="photo-pending-tbody">
-              <!-- 자바스크립트로 렌더링 -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- 3. 반 전체 보기 (가로 막대그래프 + TOP 5 낱말) -->
-      <div class="dash-card">
-        <div class="dash-card-header">
-          <h3 class="dash-card-title">📊 우리 반 맞춤법 취약 유형 & 다시 가르칠 낱말</h3>
-        </div>
-        <div class="class-overview-grid">
-          <!-- 좌측: 가로 막대그래프 -->
-          <div>
-            <h4 style="font-size: 16px; color: #475569; margin-bottom: 12px;">유형별 오답 건수 (많은 순)</h4>
-            <div class="chart-wrapper">
-              <canvas id="classTypeChart"></canvas>
+      <!-- =========================================
+           교사 첫 화면 (3단 메뉴)
+           ========================================= -->
+      <div id="teacher-home-menu" class="teacher-home-menu">
+        <div class="teacher-menu-stack">
+          <!-- 1. 맨 위 가장 큰 버튼: 확인할 시험 공책 (pending > 0일 때) -->
+          <button id="teacher-hero-pending-btn" class="teacher-hero-btn hidden" type="button">
+            <div class="teacher-hero-text">
+              <div class="teacher-hero-title">✅ 확인할 시험 공책</div>
+              <div class="teacher-hero-desc">AI가 읽은 글자를 확인하고 점수를 정해요</div>
             </div>
+            <div class="teacher-hero-right">
+              <span id="hero-pending-count" class="teacher-hero-count">0</span>
+              <span class="teacher-hero-arrow">▶</span>
+            </div>
+          </button>
+
+          <!-- 확인할 공책이 0개일 때 -->
+          <div id="teacher-hero-empty-box" class="teacher-hero-empty">
+            <div class="teacher-hero-empty-title">확인할 공책이 없어요 👍</div>
+            <div class="teacher-hero-empty-desc">학생이 사진으로 공책을 내면 이곳에 숫자가 떠요</div>
           </div>
-          <!-- 우측: TOP 5 낱말 -->
-          <div>
-            <h4 style="font-size: 16px; color: #475569; margin-bottom: 12px;">💡 다시 가르칠 낱말 TOP 5</h4>
-            <ul id="top5-word-list" class="top5-list">
-              <!-- 자바스크립트로 생성 -->
-            </ul>
-          </div>
-        </div>
-      </div>
 
-      <!-- 4. 학생 한 명 보기 -->
-      <div class="dash-card">
-        <div class="dash-card-header">
-          <h3 class="dash-card-title">👤 학생별 오답 분석</h3>
-          <span style="font-size: 14px; color: #64748b;">(기록이 있는 번호는 진하게 표시됩니다)</span>
-        </div>
-
-        <!-- 1~30번 학생 번호 선택 그리드 -->
-        <div id="student-filter-grid" class="student-filter-grid">
-          <!-- 1~30번 버튼이 자바스크립트로 생성됩니다 -->
-        </div>
-
-        <!-- 선택된 학생 상세 분석 패널 -->
-        <div id="student-detail-panel" class="student-detail-panel hidden">
-          <h4 id="student-detail-title" style="font-size: 18px; font-weight: 800; color: #1e3a8a; margin-bottom: 16px;">
-            1번 학생 오답 분석
-          </h4>
-
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
-            <!-- 학생 유형별 차트 -->
+          <!-- 2. 가운데 중간 크기 버튼: 우리 반 틀린 유형 -->
+          <button id="btn-teacher-view-types" class="teacher-mid-btn" type="button">
             <div>
-              <h5 style="font-size: 15px; color: #475569; margin-bottom: 10px;">유형별 현황</h5>
-              <div style="position: relative; min-height: 220px;">
-                <canvas id="studentTypeChart"></canvas>
-              </div>
+              <div class="teacher-mid-title">📊 우리 반 틀린 유형</div>
+              <div class="teacher-mid-desc">어떤 유형을 다시 가르칠지 봐요</div>
             </div>
+            <span class="teacher-mid-arrow">▶</span>
+          </button>
 
-            <!-- 최근 틀린 낱말 목록 -->
-            <div>
-              <h5 style="font-size: 15px; color: #475569; margin-bottom: 10px;">최근 틀린 낱말 기록</h5>
-              <div style="max-height: 260px; overflow-y: auto;">
-                <table class="student-recent-table">
-                  <thead>
-                    <tr>
-                      <th>날짜</th>
-                      <th>표기 (틀린 표기 ➔ 바른 표기)</th>
-                      <th>유형</th>
-                    </tr>
-                  </thead>
-                  <tbody id="student-recent-tbody">
-                    <!-- 자바스크립트로 렌더링 -->
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 5. 선생님 확인 목록 (기타 또는 미확인) -->
-      <div class="dash-card">
-        <div class="dash-card-header">
-          <h3 class="dash-card-title">
-            ✍️ 선생님 확인 목록
-            <span id="badge-check-count" class="badge-class" style="background:#fef3c7; color:#92400e; font-size:13px;">0건</span>
-          </h3>
-          <span style="font-size: 14px; color: #64748b;">'기타' 오류나 아직 확인하지 않은 낱말을 검토해 주세요.</span>
-        </div>
-
-        <div style="overflow-x: auto;">
-          <table class="check-table">
-            <thead>
-              <tr>
-                <th style="width: 110px;">날짜</th>
-                <th style="width: 80px;">학생</th>
-                <th>틀린 낱말 ➔ 바른 낱말</th>
-                <th style="width: 160px;">유형 선택</th>
-                <th style="width: 150px;">확인 처리</th>
-              </tr>
-            </thead>
-            <tbody id="check-table-tbody">
-              <!-- 자바스크립트로 렌더링 -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- 6. 🤖 AI로 새 연습 문제 만들기 -->
-      <div class="dash-card">
-        <div class="dash-card-header">
-          <h3 class="dash-card-title">🤖 AI로 새 연습 문제 만들기</h3>
-          <span style="font-size: 14px; color: #64748b;">맞춤법 유형별로 새로운 연습 문제를 AI가 만들어 줍니다.</span>
-        </div>
-
-        <div class="ai-generator-panel">
-          <div class="ai-controls-grid">
-            <!-- 유형 드롭다운 (8가지) -->
-            <div class="ai-select-group">
-              <label for="ai-type-select">연습할 맞춤법 유형</label>
-              <select id="ai-type-select" class="ai-select">
-                <option value="겹받침">1. 겹받침</option>
-                <option value="받침">2. 받침</option>
-                <option value="소리 나는 대로">3. 소리 나는 대로</option>
-                <option value="된소리">4. 된소리</option>
-                <option value="모음">5. 모음</option>
-                <option value="헷갈리는 말">6. 헷갈리는 말</option>
-                <option value="띄어쓰기">7. 띄어쓰기</option>
-                <option value="문장부호">8. 문장부호</option>
-              </select>
-            </div>
-
-            <!-- 종류 (문장 / 낱말) -->
-            <div class="ai-select-group">
-              <label for="ai-kind-select">문제 종류</label>
-              <select id="ai-kind-select" class="ai-select">
-                <option value="sentence">문장 (10~20자)</option>
-                <option value="word">낱말</option>
-              </select>
-            </div>
-
-            <!-- 개수 -->
-            <div class="ai-select-group">
-              <label for="ai-count-select">만들 개수</label>
-              <select id="ai-count-select" class="ai-select">
-                <option value="3" selected>3개</option>
-                <option value="5">5개</option>
-              </select>
-            </div>
-
-            <!-- 만들기 버튼 -->
-            <button id="btn-generate-ai" class="btn-ai-generate">
-              <span>🤖 문제 만들기</span>
+          <!-- 3. 아래 테두리만 있는 작은 버튼 두 개 나란히 -->
+          <div class="teacher-small-btn-row">
+            <button id="btn-teacher-view-students" class="teacher-small-outline-btn" type="button">
+              <span class="teacher-small-title">👤 학생별 기록</span>
+            </button>
+            <button id="btn-teacher-view-ai" class="teacher-small-outline-btn" type="button">
+              <span class="teacher-small-title">🤖 AI 문제 만들기</span>
             </button>
           </div>
         </div>
 
-        <!-- AI 생성 결과 영역 -->
-        <div id="ai-result-area" class="hidden">
-          <div class="ai-warning-banner">
-            <span>⚠️</span>
-            <span>AI는 맞춤법을 틀릴 수 있어요. 꼭 확인하고 추가해 주세요.</span>
+        <!-- 맨 아래 작은 회색 글자: 나가기만 -->
+        <div class="teacher-bottom-footer">
+          <button id="teacher-logout-btn" class="teacher-bottom-logout" type="button">나가기</button>
+        </div>
+      </div>
+
+      <!-- =========================================
+           하위 화면 1: 확인할 시험 공책 (+ AI 정확도)
+           ========================================= -->
+      <div id="teacher-view-photos" class="hidden">
+        <!-- 2.5 📸 사진 제출 확인 카드 (8-3) -->
+        <div class="dash-card">
+          <div class="dash-card-header">
+            <h3 class="dash-card-title">
+              📸 사진 제출 확인
+              <span id="badge-photo-count" class="badge-class" style="background:#fee2e2; color:#dc2626; font-size:13px;">0건</span>
+            </h3>
+            <span style="font-size: 14px; color: #64748b;">학생들이 공책 사진으로 제출한 시험을 확인하고 점수를 확정해 주세요.</span>
           </div>
 
-          <!-- 생성된 카드들 -->
-          <div id="ai-cards-list" class="ai-cards-list">
-            <!-- 자바스크립트로 렌더링 -->
+          <div style="overflow-x: auto;">
+            <table class="check-table">
+              <thead>
+                <tr>
+                  <th style="width: 100px;">제출 일시</th>
+                  <th style="width: 70px;">번호</th>
+                  <th>단원</th>
+                  <th style="width: 170px;">점수</th>
+                  <th style="width: 120px;">주의 표시</th>
+                  <th style="width: 130px; text-align: center;">검토</th>
+                </tr>
+              </thead>
+              <tbody id="photo-pending-tbody">
+                <!-- 자바스크립트로 렌더링 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 8. 🤖 AI 글씨 읽기 정확도 카드 (8-3) -->
+        <div class="ai-accuracy-card">
+          <div class="ai-accuracy-title">
+            <span>🤖 AI 글씨 읽기 정확도 (교사 확인 완료 기준)</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:16px;">
+            <span id="ai-accuracy-details" style="font-size: 16px; color: #6B21A8; font-weight: 700;">
+              확인된 시험이 아직 없습니다
+            </span>
+            <span id="ai-accuracy-percent" class="ai-accuracy-rate">- %</span>
           </div>
         </div>
       </div>
 
-      <!-- 7. 우리 반이 추가한 AI 문제 목록 -->
-      <div class="dash-card">
-        <div class="dash-card-header">
-          <h3 class="dash-card-title">
-            📚 우리 반이 추가한 AI 문제
-            <span id="badge-ai-count" class="badge-class" style="background:#dbeafe; color:#1e40af; font-size:13px;">0건</span>
-          </h3>
-          <span style="font-size: 14px; color: #64748b;">우리 반에서 새로 승인하여 학생 문제 은행에 넣은 문제입니다.</span>
+      <!-- =========================================
+           하위 화면 2: 우리 반 틀린 유형 (통계 & 확인 목록)
+           ========================================= -->
+      <div id="teacher-view-types" class="hidden">
+        <!-- 기간 선택 바 -->
+        <div class="period-bar">
+          <span class="period-title">📅 분석 기간</span>
+          <div class="period-buttons">
+            <button class="period-btn active" data-period="7d">최근 7일</button>
+            <button class="period-btn" data-period="month">이번 달</button>
+            <button class="period-btn" data-period="all">전체</button>
+          </div>
         </div>
 
-        <div style="overflow-x: auto;">
-          <table class="check-table">
-            <thead>
-              <tr>
-                <th style="width: 70px;">종류</th>
-                <th style="width: 120px;">맞춤법 유형</th>
-                <th>연습 문장 / 낱말</th>
-                <th style="width: 80px; text-align: center;">소리</th>
-                <th style="width: 100px;">등록일</th>
-              </tr>
-            </thead>
-            <tbody id="ai-added-tbody">
+        <!-- 요약 통계 카드 -->
+        <div class="summary-grid">
+          <div class="summary-card">
+            <span class="summary-label">총 발견된 오류</span>
+            <span class="summary-value" id="stat-total-errors">0건</span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">오답 기록 학생</span>
+            <span class="summary-value" id="stat-students-count">0명</span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">선생님 확인 필요</span>
+            <span class="summary-value warning" id="stat-unconfirmed-count">0건</span>
+          </div>
+        </div>
+
+        <!-- 3. 반 전체 보기 (가로 막대그래프 + TOP 5 낱말) -->
+        <div class="dash-card">
+          <div class="dash-card-header">
+            <h3 class="dash-card-title">📊 우리 반 맞춤법 취약 유형 & 다시 가르칠 낱말</h3>
+          </div>
+          <div class="class-overview-grid">
+            <!-- 좌측: 가로 막대그래프 -->
+            <div>
+              <h4 style="font-size: 16px; color: #475569; margin-bottom: 12px;">유형별 오답 건수 (많은 순)</h4>
+              <div class="chart-wrapper">
+                <canvas id="classTypeChart"></canvas>
+              </div>
+            </div>
+            <!-- 우측: TOP 5 낱말 -->
+            <div>
+              <h4 style="font-size: 16px; color: #475569; margin-bottom: 12px;">💡 다시 가르칠 낱말 TOP 5</h4>
+              <ul id="top5-word-list" class="top5-list">
+                <!-- 자바스크립트로 생성 -->
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. 선생님 확인 목록 (기타 또는 미확인) -->
+        <div class="dash-card">
+          <div class="dash-card-header">
+            <h3 class="dash-card-title">
+              ✍️ 선생님 확인 목록
+              <span id="badge-check-count" class="badge-class" style="background:#fef3c7; color:#92400e; font-size:13px;">0건</span>
+            </h3>
+            <span style="font-size: 14px; color: #64748b;">'기타' 오류나 아직 확인하지 않은 낱말을 검토해 주세요.</span>
+          </div>
+
+          <div style="overflow-x: auto;">
+            <table class="check-table">
+              <thead>
+                <tr>
+                  <th style="width: 110px;">날짜</th>
+                  <th style="width: 80px;">학생</th>
+                  <th>틀린 낱말 ➔ 바른 낱말</th>
+                  <th style="width: 160px;">유형 선택</th>
+                  <th style="width: 150px;">확인 처리</th>
+                </tr>
+              </thead>
+              <tbody id="check-table-tbody">
+                <!-- 자바스크립트로 렌더링 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================
+           하위 화면 3: 학생별 기록
+           ========================================= -->
+      <div id="teacher-view-students" class="hidden">
+        <!-- 4. 학생 한 명 보기 -->
+        <div class="dash-card">
+          <div class="dash-card-header">
+            <h3 class="dash-card-title">👤 학생별 오답 분석</h3>
+            <span style="font-size: 14px; color: #64748b;">(기록이 있는 번호는 진하게 표시됩니다)</span>
+          </div>
+
+          <!-- 1~30번 학생 번호 선택 그리드 -->
+          <div id="student-filter-grid" class="student-filter-grid">
+            <!-- 1~30번 버튼이 자바스크립트로 생성됩니다 -->
+          </div>
+
+          <!-- 선택된 학생 상세 분석 패널 -->
+          <div id="student-detail-panel" class="student-detail-panel hidden">
+            <h4 id="student-detail-title" style="font-size: 18px; font-weight: 800; color: #1e3a8a; margin-bottom: 16px;">
+              1번 학생 오답 분석
+            </h4>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+              <!-- 학생 유형별 차트 -->
+              <div>
+                <h5 style="font-size: 15px; color: #475569; margin-bottom: 10px;">유형별 현황</h5>
+                <div style="position: relative; min-height: 220px;">
+                  <canvas id="studentTypeChart"></canvas>
+                </div>
+              </div>
+
+              <!-- 최근 틀린 낱말 목록 -->
+              <div>
+                <h5 style="font-size: 15px; color: #475569; margin-bottom: 10px;">최근 틀린 낱말 기록</h5>
+                <div style="max-height: 260px; overflow-y: auto;">
+                  <table class="student-recent-table">
+                    <thead>
+                      <tr>
+                        <th>날짜</th>
+                        <th>표기 (틀린 표기 ➔ 바른 표기)</th>
+                        <th>유형</th>
+                      </tr>
+                    </thead>
+                    <tbody id="student-recent-tbody">
+                      <!-- 자바스크립트로 렌더링 -->
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================
+           하위 화면 4: AI 문제 만들기
+           ========================================= -->
+      <div id="teacher-view-ai" class="hidden">
+        <!-- 6. 🤖 AI로 새 연습 문제 만들기 -->
+        <div class="dash-card">
+          <div class="dash-card-header">
+            <h3 class="dash-card-title">🤖 AI로 새 연습 문제 만들기</h3>
+            <span style="font-size: 14px; color: #64748b;">맞춤법 유형별로 새로운 연습 문제를 AI가 만들어 줍니다.</span>
+          </div>
+
+          <div class="ai-generator-panel">
+            <div class="ai-controls-grid">
+              <!-- 유형 드롭다운 (8가지) -->
+              <div class="ai-select-group">
+                <label for="ai-type-select">연습할 맞춤법 유형</label>
+                <select id="ai-type-select" class="ai-select">
+                  <option value="겹받침">1. 겹받침</option>
+                  <option value="받침">2. 받침</option>
+                  <option value="소리 나는 대로">3. 소리 나는 대로</option>
+                  <option value="된소리">4. 된소리</option>
+                  <option value="모음">5. 모음</option>
+                  <option value="헷갈리는 말">6. 헷갈리는 말</option>
+                  <option value="띄어쓰기">7. 띄어쓰기</option>
+                  <option value="문장부호">8. 문장부호</option>
+                </select>
+              </div>
+
+              <!-- 종류 (문장 / 낱말) -->
+              <div class="ai-select-group">
+                <label for="ai-kind-select">문제 종류</label>
+                <select id="ai-kind-select" class="ai-select">
+                  <option value="sentence">문장 (10~20자)</option>
+                  <option value="word">낱말</option>
+                </select>
+              </div>
+
+              <!-- 개수 -->
+              <div class="ai-select-group">
+                <label for="ai-count-select">만들 개수</label>
+                <select id="ai-count-select" class="ai-select">
+                  <option value="3" selected>3개</option>
+                  <option value="5">5개</option>
+                </select>
+              </div>
+
+              <!-- 만들기 버튼 -->
+              <button id="btn-generate-ai" class="btn-ai-generate">
+                <span>🤖 문제 만들기</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- AI 생성 결과 영역 -->
+          <div id="ai-result-area" class="hidden">
+            <div class="ai-warning-banner">
+              <span>⚠️</span>
+              <span>AI는 맞춤법을 틀릴 수 있어요. 꼭 확인하고 추가해 주세요.</span>
+            </div>
+
+            <!-- 생성된 카드들 -->
+            <div id="ai-cards-list" class="ai-cards-list">
               <!-- 자바스크립트로 렌더링 -->
-            </tbody>
-          </table>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <!-- 8. 🤖 AI 글씨 읽기 정확도 카드 (8-3) -->
-      <div class="ai-accuracy-card">
-        <div class="ai-accuracy-title">
-          <span>🤖 AI 글씨 읽기 정확도 (교사 확인 완료 기준)</span>
-        </div>
-        <div style="display:flex; align-items:center; gap:16px;">
-          <span id="ai-accuracy-details" style="font-size: 16px; color: #6B21A8; font-weight: 700;">
-            확인된 시험이 아직 없습니다
-          </span>
-          <span id="ai-accuracy-percent" class="ai-accuracy-rate">- %</span>
+        <!-- 7. 우리 반이 추가한 AI 문제 목록 -->
+        <div class="dash-card">
+          <div class="dash-card-header">
+            <h3 class="dash-card-title">
+              📚 우리 반이 추가한 AI 문제
+              <span id="badge-ai-count" class="badge-class" style="background:#dbeafe; color:#1e40af; font-size:13px;">0건</span>
+            </h3>
+            <span style="font-size: 14px; color: #64748b;">우리 반에서 새로 승인하여 학생 문제 은행에 넣은 문제입니다.</span>
+          </div>
+
+          <div style="overflow-x: auto;">
+            <table class="check-table">
+              <thead>
+                <tr>
+                  <th style="width: 70px;">종류</th>
+                  <th style="width: 120px;">맞춤법 유형</th>
+                  <th>연습 문장 / 낱말</th>
+                  <th style="width: 80px; text-align: center;">소리</th>
+                  <th style="width: 100px;">등록일</th>
+                </tr>
+              </thead>
+              <tbody id="ai-added-tbody">
+                <!-- 자바스크립트로 렌더링 -->
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -386,9 +457,10 @@
         <div class="review-lines-pane">
           <!-- 점수 요약 바 -->
           <div class="review-score-summary">
-            <div>
-              <span style="font-size: 15px; color: #475569;">확정 점수:</span>
-              <strong id="modal-confirmed-score" style="font-size: 24px; color: #1E3A8A; margin-left: 6px;">0 / 10</strong>
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+              <span style="font-size: 15px; color: #475569;">점수:</span>
+              <strong id="modal-confirmed-score" style="font-size: 24px; color: #1E3A8A;">0 / 10</strong>
+              <span id="modal-temp-score-badge" class="ai-temp-score-badge">AI 임시 점수</span>
             </div>
             <span style="font-size: 13px; color: #64748b;">* 노란 표시는 학생 요청 또는 인식 주의 줄입니다</span>
           </div>
