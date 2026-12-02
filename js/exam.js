@@ -113,6 +113,79 @@ const Exam = {
     }
   },
 
+  // 오버레이 닫고 학생 메뉴로 바로 돌아가기
+  goToStudentMenu() {
+    this.closeOverlay();
+    if (typeof window.openStudentMenu === "function") {
+      window.openStudentMenu();
+    }
+  },
+
+  // 학생이 이미 고른 단원으로 [앱이 불러 주세요] 시험 시작
+  startUnitExam(unitData, unitSentences) {
+    if (!unitData || !unitSentences || unitSentences.length === 0) {
+      alert("해당 단원의 문장 데이터를 찾을 수 없습니다.");
+      return;
+    }
+    this.mode = "student";
+    this.selectedUnit = unitData;
+    this.unitSentences = unitSentences.slice().sort((a, b) => a.sentence_no - b.sentence_no);
+    this.stopSpeech();
+    this.createOverlay();
+    this.renderPromiseStep();
+  },
+
+  // 학생이 이미 고른 단원으로 [선생님이 불러 주셨어요] 바로 사진 찍기 시작
+  startPhotoDirect(unitData, unitSentences) {
+    if (!unitData || !unitSentences || unitSentences.length === 0) {
+      alert("해당 단원의 문장 데이터를 찾을 수 없습니다.");
+      return;
+    }
+    this.mode = "student";
+    this.selectedUnit = unitData;
+    this.unitSentences = unitSentences.slice().sort((a, b) => a.sentence_no - b.sentence_no);
+    this.stopSpeech();
+    this.createOverlay();
+
+    // 사진 선택을 취소하더라도 빈 화면이 나오지 않게 안내 카드 먼저 표시
+    this.overlayEl.innerHTML = `
+      <div class="exam-container">
+        ${this.renderExamTopbar(`📸 ${this.escapeHtml(unitData.semester)} ${unitData.unit_no}단원 공책 사진 찍기`)}
+        <div class="photo-preview-card">
+          <h2 style="font-family:'Jua',sans-serif; font-size:28px; color:var(--dancheong-blue); margin-bottom:12px;">
+            공책에 쓴 시험지를 사진으로 찍어 주세요
+          </h2>
+          <p style="font-size:19px; color:var(--text-sub); margin-bottom:24px;">
+            줄 맨 앞 번호(1. 2. ...)가 잘 보이게 위에서 똑바로 찍어요.
+          </p>
+          <div style="display:flex; gap:14px; justify-content:center; flex-wrap:wrap;">
+            <button class="btn-primary-large" style="background-color:#8B5CF6; max-width:340px;" onclick="Exam.openPhotoCapture()">
+              📷 사진 찍기 / 사진 고르기
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // 클릭 흐름 안에서 즉시 카메라/파일 선택 열기
+    this.openPhotoCapture();
+  },
+
+  // 공통 상단 바 렌더링 (학생 모드에서는 항상 [🏠 학생 메뉴로] 버튼 포함)
+  renderExamTopbar(titleHtml, includeFullscreen = false) {
+    const isStudent = this.mode === "student";
+    return `
+      <div class="exam-topbar">
+        <div class="exam-unit-title">${titleHtml}</div>
+        <div class="exam-top-actions">
+          ${includeFullscreen ? `<button class="btn-exam-fullscreen" onclick="Exam.toggleFullscreen()">🖥️ 전체 화면</button>` : ""}
+          ${isStudent ? `<button class="btn-nav-home" onclick="Exam.goToStudentMenu()">🏠 학생 메뉴로</button>` : ""}
+          <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 닫기</button>
+        </div>
+      </div>
+    `;
+  },
+
   // 전체 화면 토글
   toggleFullscreen() {
     if (!document.fullscreenElement) {
@@ -135,12 +208,7 @@ const Exam = {
     this.overlayEl.innerHTML = `
       <div class="exam-container">
         <!-- 상단 헤더 바 -->
-        <div class="exam-topbar">
-          <div class="exam-unit-title">${headerTitle}</div>
-          <div class="exam-top-actions">
-            <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 닫기</button>
-          </div>
-        </div>
+        ${this.renderExamTopbar(headerTitle)}
 
         <!-- 단원 선택 카드 -->
         <div class="card" style="padding: 30px 24px; text-align: center;">
@@ -267,12 +335,7 @@ const Exam = {
     this.overlayEl.innerHTML = `
       <div class="exam-container">
         <!-- 상단 헤더 바 -->
-        <div class="exam-topbar">
-          <div class="exam-unit-title">
-            🏫 4학년 ${this.selectedUnit.semester} ${this.selectedUnit.unit_no}단원: ${this.escapeHtml(this.selectedUnit.unit_title)}
-          </div>
-          <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 시험 닫기</button>
-        </div>
+        ${this.renderExamTopbar(`🏫 4학년 ${this.selectedUnit.semester} ${this.selectedUnit.unit_no}단원: ${this.escapeHtml(this.selectedUnit.unit_title)}`)}
 
         <!-- 공책에 쓰는 약속 카드 -->
         <div class="exam-promise-card">
@@ -329,15 +392,7 @@ const Exam = {
     this.overlayEl.innerHTML = `
       <div class="exam-container">
         <!-- 상단 헤더 바 -->
-        <div class="exam-topbar">
-          <div class="exam-unit-title">
-            ${isTeacher ? "📢 [교사용 TV 모드]" : "📝 [받아쓰기 시험]"} ${this.selectedUnit.semester} ${this.selectedUnit.unit_no}단원: ${this.escapeHtml(this.selectedUnit.unit_title)}
-          </div>
-          <div class="exam-top-actions">
-            <button class="btn-exam-fullscreen" onclick="Exam.toggleFullscreen()">🖥️ 전체 화면</button>
-            <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 시험 닫기</button>
-          </div>
-        </div>
+        ${this.renderExamTopbar(`${isTeacher ? "📢 [교사용 TV 모드]" : "📝 [받아쓰기 시험]"} ${this.selectedUnit.semester} ${this.selectedUnit.unit_no}단원: ${this.escapeHtml(this.selectedUnit.unit_title)}`, true)}
 
         <!-- 중앙 메인 카드 (문장 글자는 절대 표시하지 않음!) -->
         <div class="exam-main-card">
@@ -501,10 +556,7 @@ const Exam = {
       // [교사 모드 종료 화면]
       this.overlayEl.innerHTML = `
         <div class="exam-container">
-          <div class="exam-topbar">
-            <div class="exam-unit-title">📢 ${this.selectedUnit.semester} ${this.selectedUnit.unit_no}단원 받아쓰기 시험 완료</div>
-            <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 시험 닫기</button>
-          </div>
+          ${this.renderExamTopbar(`📢 ${this.selectedUnit.semester} ${this.selectedUnit.unit_no}단원 받아쓰기 시험 완료`)}
 
           <div class="exam-finish-card">
             <img src="images/sejong-clap.png" alt="세종대왕 박수" style="height: 180px; width: auto; object-fit: contain; margin-bottom: 12px;">
@@ -531,10 +583,7 @@ const Exam = {
       // [학생 모드 종료 화면]
       this.overlayEl.innerHTML = `
         <div class="exam-container">
-          <div class="exam-topbar">
-            <div class="exam-unit-title">📝 ${this.selectedUnit.semester} ${this.selectedUnit.unit_no}단원 받아쓰기 시험 완료</div>
-            <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 닫기</button>
-          </div>
+          ${this.renderExamTopbar(`📝 ${this.selectedUnit.semester} ${this.selectedUnit.unit_no}단원 받아쓰기 시험 완료`)}
 
           <div class="exam-finish-card">
             <img src="images/sejong-clap.png" alt="세종대왕 박수" style="height: 180px; width: auto; object-fit: contain; margin-bottom: 12px;">
@@ -658,10 +707,7 @@ const Exam = {
     this.overlayEl.innerHTML = `
       <div class="exam-container">
         <!-- 상단 헤더 바 -->
-        <div class="exam-topbar">
-          <div class="exam-unit-title">📸 공책 사진 확인</div>
-          <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 닫기</button>
-        </div>
+        ${this.renderExamTopbar("📸 공책 사진 확인")}
 
         <!-- 사진 미리보기 카드 -->
         <div class="photo-preview-card">
@@ -702,10 +748,7 @@ const Exam = {
     // 기다림 화면 표시
     this.overlayEl.innerHTML = `
       <div class="exam-container">
-        <div class="exam-topbar">
-          <div class="exam-unit-title">🤖 AI가 글씨를 읽는 중...</div>
-          <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 닫기</button>
-        </div>
+        ${this.renderExamTopbar("🤖 AI가 글씨를 읽는 중...")}
 
         <div class="photo-loading-card">
           <img 
@@ -786,10 +829,7 @@ const Exam = {
   renderPhotoRetryStep(imageDataUrl) {
     this.overlayEl.innerHTML = `
       <div class="exam-container">
-        <div class="exam-topbar">
-          <div class="exam-unit-title">🤖 AI 글씨 읽기 안내</div>
-          <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 닫기</button>
-        </div>
+        ${this.renderExamTopbar("🤖 AI 글씨 읽기 안내")}
 
         <div class="photo-loading-card" style="padding: 40px 24px; text-align: center;">
           <img 
@@ -930,10 +970,7 @@ const Exam = {
     this.overlayEl.innerHTML = `
       <div class="exam-container">
         <!-- 상단 헤더 바 -->
-        <div class="exam-topbar">
-          <div class="exam-unit-title">📸 공책 사진 읽기 및 잠정 채점 결과</div>
-          <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 닫기</button>
-        </div>
+        ${this.renderExamTopbar("📸 공책 사진 읽기 및 잠정 채점 결과")}
 
         <!-- 잠정 점수 안내 큰 상자 -->
         <div class="exam-ai-score-banner">
@@ -1213,10 +1250,7 @@ const Exam = {
   renderSubmittedCompleteStep() {
     this.overlayEl.innerHTML = `
       <div class="exam-container">
-        <div class="exam-topbar">
-          <div class="exam-unit-title">🎉 받아쓰기 시험 제출 완료</div>
-          <button class="btn-exam-close" onclick="Exam.closeOverlay()">✕ 닫기</button>
-        </div>
+        ${this.renderExamTopbar("🎉 받아쓰기 시험 제출 완료")}
 
         <div class="exam-finish-card">
           <img 
@@ -1233,8 +1267,8 @@ const Exam = {
             선생님께서 공책 사진을 검토하신 뒤 최종 점수를 매겨 주실 거란다.
           </p>
 
-          <button class="btn-primary-large" style="background-color:var(--dancheong-blue); min-width:240px; font-size:24px; padding:18px 36px;" onclick="Exam.closeOverlay()">
-            🏠 학생 메뉴로 돌아가기
+          <button class="btn-primary-large" style="background-color:var(--dancheong-blue); min-width:240px; font-size:24px; padding:18px 36px;" onclick="Exam.goToStudentMenu()">
+            🏠 학생 메뉴로
           </button>
         </div>
       </div>

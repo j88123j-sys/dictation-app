@@ -2519,3 +2519,117 @@ header.app-header .cheer-text {
   font-size: 16px;
   padding: 2px 10px;
 }
+
+/* =========================================
+   새 학생 메뉴 (작은 홈 버튼 & 2카드 선택 화면)
+   ========================================= */
+.btn-small-home {
+  display: inline-block;
+  font-family: 'Jua', sans-serif;
+  font-size: 18px;
+  color: var(--text-sub);
+  background-color: #FAF6F0;
+  border: 2px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 8px 18px;
+  text-decoration: none;
+  transition: all 0.15s;
+}
+
+.btn-small-home:hover {
+  background-color: #EFE8DE;
+  color: var(--text-main);
+}
+
+.choice-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.choice-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  text-decoration: none;
+  background-color: #FFFFFF;
+  border: 3px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: var(--shadow-sm);
+}
+
+.choice-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+
+.choice-card-photo {
+  border-color: #DDD6FE;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F5F3FF 100%);
+}
+.choice-card-photo:hover {
+  border-color: #7C3AED;
+}
+
+.choice-card-typed {
+  border-color: #BFDBFE;
+  background: linear-gradient(180deg, #FFFFFF 0%, #EFF6FF 100%);
+}
+.choice-card-typed:hover {
+  border-color: var(--dancheong-blue);
+}
+
+.choice-card-exam {
+  border-color: #FECACA;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FEF2F2 100%);
+}
+.choice-card-exam:hover {
+  border-color: var(--dancheong-red);
+}
+
+.choice-card-study {
+  border-color: #BBF7D0;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F0FDF4 100%);
+}
+.choice-card-study:hover {
+  border-color: var(--dancheong-green);
+}
+
+.choice-card-ai {
+  border-color: #FDE68A;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FFFBEB 100%);
+}
+.choice-card-ai:hover {
+  border-color: #D97706;
+}
+
+.choice-card-title {
+  font-family: 'Jua', sans-serif;
+  font-size: 26px;
+  color: var(--text-main);
+  margin-bottom: 6px;
+}
+
+.choice-card-desc {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 19px;
+  font-weight: 500;
+  color: var(--text-sub);
+  line-height: 1.5;
+}
+
+.practice-notice-banner {
+  background-color: var(--dancheong-yellow-soft);
+  border-left: 5px solid var(--dancheong-yellow);
+  border-radius: var(--radius-sm);
+  padding: 14px 18px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #854D0E;
+  margin-bottom: 20px;
+}
+

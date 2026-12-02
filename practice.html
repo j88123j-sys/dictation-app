@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>슬기로운 받아쓰기 생활</title>
+  <title>AI와 연습하기 - 슬기로운 받아쓰기 생활</title>
   <link rel="stylesheet" href="css/style.css">
   <!-- Supabase 공식 라이브러리 CDN -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -23,13 +23,14 @@
       <div class="student-nav-badge">
         <span>🏫 4학년 <span id="span-class-no">1</span>반 <span id="span-student-no">1</span>번</span>
       </div>
-      <a href="student.html" class="btn-nav-home">🏠 학생 메뉴</a>
+      <a href="student.html?view=menu" class="btn-nav-home">🏠 학생 메뉴로</a>
     </div>
 
     <!-- =========================================
          1. 시작 화면: 추천 연습 & 유형 8개 선택
          ========================================= -->
     <section id="section-start" class="card">
+      <h2 class="section-title" style="margin-bottom: 12px;">🤖 AI와 연습하기</h2>
       <!-- 세종대왕 인사 & 말풍선 -->
       <div class="sejong-wrap" style="padding-bottom: 6px;">
         <div class="sejong-avatar-box">
@@ -217,8 +218,8 @@
         <button id="btn-play-again" class="btn-primary-large" style="background-color: var(--dancheong-blue);">
           <span>⭐ 한 판 더 연습하기</span>
         </button>
-        <a href="student.html" class="btn-primary-card" style="text-align:center; padding:16px; font-size:22px; text-decoration:none;">
-          <span>🏠 학생 메뉴로 돌아가기</span>
+        <a href="student.html?view=menu" class="btn-primary-card" style="text-align:center; padding:16px; font-size:22px; text-decoration:none;">
+          <span>🏠 학생 메뉴로</span>
         </a>
       </div>
     </section>

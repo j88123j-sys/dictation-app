@@ -67,8 +67,7 @@ const keypadCancel = document.getElementById("keypad-cancel");
 // 학생 메뉴
 const studentMenuSection = document.getElementById("student-menu-section");
 const btnMenuWrite = document.getElementById("btn-menu-write");
-const btnMenuExam = document.getElementById("btn-menu-exam");
-const btnMenuPractice = document.getElementById("btn-menu-practice");
+const btnMenuPracticeHub = document.getElementById("btn-menu-practice-hub");
 const btnMenuScores = document.getElementById("btn-menu-scores");
 
 // 단원 선택
@@ -77,6 +76,24 @@ const backToMenuFromUnits = document.getElementById("back-to-menu-from-units");
 const tabSem1 = document.getElementById("tab-sem-1");
 const tabSem2 = document.getElementById("tab-sem-2");
 const unitList = document.getElementById("unit-list");
+
+// 제출 방법 선택 (사진 / 타자)
+const submitMethodSection = document.getElementById("submit-method-section");
+const methodUnitBadge = document.getElementById("method-unit-badge");
+const backToUnitsFromMethod = document.getElementById("back-to-units-from-method");
+const btnChoosePhoto = document.getElementById("btn-choose-photo");
+const btnChooseTyped = document.getElementById("btn-choose-typed");
+
+// 사진 제출 방식 선택 (선생님 불러줌 / 앱이 불러줌)
+const photoModeSection = document.getElementById("photo-mode-section");
+const photoModeUnitBadge = document.getElementById("photo-mode-unit-badge");
+const backToMethodFromPhoto = document.getElementById("back-to-method-from-photo");
+const btnPhotoTeacherRead = document.getElementById("btn-photo-teacher-read");
+const btnPhotoAppRead = document.getElementById("btn-photo-app-read");
+
+// 혼자 연습하기 허브
+const practiceHubSection = document.getElementById("practice-hub-section");
+const backToMenuFromPracticeHub = document.getElementById("back-to-menu-from-practice-hub");
 
 // 틀린 번호 선택
 const wrongNumSection = document.getElementById("wrong-num-section");
@@ -151,6 +168,9 @@ function showView(viewId) {
     numberSelectSection,
     studentMenuSection,
     unitSelectSection,
+    submitMethodSection,
+    photoModeSection,
+    practiceHubSection,
     wrongNumSection,
     allCorrectSection,
     sentenceInputSection,
@@ -212,6 +232,11 @@ function checkLoginStatus() {
   const saved = Session.getStudent();
   if (saved) {
     currentUser = saved;
+    const viewParam = new URLSearchParams(window.location.search).get("view");
+    if (viewParam === "menu") {
+      openStudentMenu();
+      return;
+    }
     savedClassText.textContent = saved.classNo;
     savedNoText.textContent = saved.studentNo;
     setSejong("sejong-smile.png", "어서 오너라!<br>오늘도 바른 글씨로 써 보자꾸나.", "내 번호로 들어가기를 눌러요");
@@ -444,7 +469,7 @@ function renderUnitButtons() {
         <span style="opacity: 0.8;">▶</span>
       `;
       btn.addEventListener("click", () => {
-        onSelectUnit({
+        openSubmitMethodSelect({
           semester: currentSemester,
           unit_no: unitNo,
           unit_title: unitTitle
@@ -453,6 +478,33 @@ function renderUnitButtons() {
     }
     unitList.appendChild(btn);
   });
+}
+
+function openSubmitMethodSelect(unit) {
+  selectedUnit = unit;
+  currentUnitSentences = allSentences.filter(
+    s => s.semester === unit.semester && s.unit_no === unit.unit_no
+  ).sort((a, b) => a.sentence_no - b.sentence_no);
+
+  if (methodUnitBadge) {
+    methodUnitBadge.textContent = `${unit.semester} ${unit.unit_no}. ${unit.unit_title}`;
+  }
+  setSejong("sejong-smile.png", "사진으로 낼지, 타자로 낼지 골라 보렴.", "제출할 방법을 골라 주세요");
+  showView("submit-method-section");
+}
+
+function openPhotoModeSelect() {
+  if (!selectedUnit) return;
+  if (photoModeUnitBadge) {
+    photoModeUnitBadge.textContent = `${selectedUnit.semester} ${selectedUnit.unit_no}. ${selectedUnit.unit_title}`;
+  }
+  setSejong("sejong-smile.png", "선생님이 불러 주셨니, 아니면 앱이 불러 줄까?", "사진 제출 방법을 골라 주세요");
+  showView("photo-mode-section");
+}
+
+function openPracticeHub() {
+  setSejong("sejong-smile.png", "여기서 연습하는 건 성적에 안 들어가니 마음껏 연습하렴!", "혼자 연습할 방법을 골라 보세요");
+  showView("practice-hub-section");
 }
 
 
@@ -1357,24 +1409,15 @@ function setupEventListeners() {
   // 상단 학생 메뉴 버튼
   btnToMenu.addEventListener("click", openStudentMenu);
 
-  // 학생 메뉴 1: 받아쓰기 기록하기
+  // 학생 메뉴 1: 받아쓰기 성적 기록하기
   btnMenuWrite.addEventListener("click", startUnitSelection);
 
-  // 학생 메뉴 2: 받아쓰기 시험 (신규)
-  if (btnMenuExam) {
-    btnMenuExam.addEventListener("click", () => {
-      if (window.Exam) {
-        Exam.start("student");
-      }
-    });
+  // 학생 메뉴 2: 혼자 연습하기
+  if (btnMenuPracticeHub) {
+    btnMenuPracticeHub.addEventListener("click", openPracticeHub);
   }
 
-  // 학생 메뉴 3: 듣고 연습하기
-  btnMenuPractice.addEventListener("click", () => {
-    window.location.href = "practice.html";
-  });
-
-  // 학생 메뉴 4: 내 성적
+  // 학생 메뉴 3: 내 성적
   if (btnMenuScores) {
     btnMenuScores.addEventListener("click", openMyScores);
   }
@@ -1386,6 +1429,47 @@ function setupEventListeners() {
   }
   if (btnDetailToScores) {
     btnDetailToScores.addEventListener("click", openMyScores);
+  }
+  if (backToMenuFromPracticeHub) {
+    backToMenuFromPracticeHub.addEventListener("click", openStudentMenu);
+  }
+
+  // 제출 방법 선택 (사진 / 타자)
+  if (backToUnitsFromMethod) {
+    backToUnitsFromMethod.addEventListener("click", startUnitSelection);
+  }
+  if (btnChoosePhoto) {
+    btnChoosePhoto.addEventListener("click", openPhotoModeSelect);
+  }
+  if (btnChooseTyped) {
+    btnChooseTyped.addEventListener("click", () => {
+      if (selectedUnit) {
+        onSelectUnit(selectedUnit);
+      }
+    });
+  }
+
+  // 사진 제출 방식 선택 (선생님 불러줌 / 앱이 불러줌)
+  if (backToMethodFromPhoto) {
+    backToMethodFromPhoto.addEventListener("click", () => {
+      if (selectedUnit) {
+        openSubmitMethodSelect(selectedUnit);
+      }
+    });
+  }
+  if (btnPhotoTeacherRead) {
+    btnPhotoTeacherRead.addEventListener("click", () => {
+      if (window.Exam && selectedUnit) {
+        Exam.startPhotoDirect(selectedUnit, currentUnitSentences);
+      }
+    });
+  }
+  if (btnPhotoAppRead) {
+    btnPhotoAppRead.addEventListener("click", () => {
+      if (window.Exam && selectedUnit) {
+        Exam.startUnitExam(selectedUnit, currentUnitSentences);
+      }
+    });
   }
 
   // 단원 화면에서 메뉴로 돌아가기
@@ -1467,5 +1551,7 @@ window.goToDictationInput = async function(unitData) {
   // 해당 단원 선택 화면으로 즉시 전환
   onSelectUnit(unitData);
 };
+
+window.openStudentMenu = openStudentMenu;
 
 document.addEventListener("DOMContentLoaded", initStudent);
